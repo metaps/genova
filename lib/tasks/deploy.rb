@@ -9,7 +9,7 @@ module GenovaCli
     class_option :tag, desc: 'Tag to deploy.'
     class_option :note, desc: 'Arbitrary text to attach to the deploy job.'
     class_option :verbose, default: false, type: :boolean, aliases: :v, desc: 'Outputting detailed logs.'
-    class_option :build_only, default: false, type: :boolean, desc: 'Register the task definition and push images without deploying.'
+    class_option :skip_deploy, default: false, type: :boolean, desc: 'Register the task definition and push images without deploying.'
 
     no_commands do
       def linux_user_name
@@ -43,11 +43,11 @@ module GenovaCli
 
       def deploy(options)
         executor = linux_user_name
-        if options[:build_only] && (options[:override_container].present? || options[:override_command].present?)
-          raise ::Genova::Exceptions::InvalidArgumentError, '--build-only cannot be combined with --override-container or --override-command.'
+        if options[:skip_deploy] && (options[:override_container].present? || options[:override_command].present?)
+          raise ::Genova::Exceptions::InvalidArgumentError, '--skip-deploy cannot be combined with --override-container or --override-command.'
         end
         validate_note!(options[:note])
-        prompt = options[:build_only] ? '> Do you want to build and push images without deploying? (y/n): ' : '> Do you want to deploy? (y/n): '
+        prompt = options[:skip_deploy] ? '> Do you want to build and push images without deploying? (y/n): ' : '> Do you want to deploy? (y/n): '
         return if options[:interactive] && !HighLine.new.agree(prompt, '')
 
         prepare(options)
@@ -57,7 +57,7 @@ module GenovaCli
           id: DeployJob.generate_id,
           mode: DeployJob.mode.find_value(:manual).to_sym,
           linux_user_name: executor,
-          build_only: options[:build_only] == true,
+          skip_deploy: options[:skip_deploy] == true,
           type: options[:type],
           alias: repository_settings.present? ? repository_settings[:alias] : nil,
           account: Settings.github.account,
@@ -149,7 +149,7 @@ module GenovaCli
         mode: DeployJob.mode.find_value(:manual),
         linux_user_name: executor,
         force: options[:force],
-        build_only: options[:build_only],
+        skip_deploy: options[:skip_deploy],
         no_cache: options.key?(:'no-cache'),
         note: options[:note]
       )

@@ -20,16 +20,16 @@ RSpec.describe DeployJobsController, type: :controller do
       expect(response).to have_http_status(:ok)
     end
 
-    context 'when displaying build-only jobs' do
+    context 'when displaying jobs that skip deployment' do
       render_views
 
-      it 'labels the job as build-only in the list' do
+      it 'labels the job to indicate deployment is skipped' do
         DeployJob.collection.drop
-        deploy_job.update!(build_only: true, branch: 'develop')
+        deploy_job.update!(skip_deploy: true, branch: 'develop')
 
         get :index
 
-        expect(response.body).to include('Build only')
+        expect(response.body).to include('Skip deployment')
       end
     end
   end
@@ -47,12 +47,12 @@ RSpec.describe DeployJobsController, type: :controller do
       context 'when displaying the executor' do
         render_views
 
-        it 'labels a build-only job and displays its registered task definition' do
-          deploy_job.update!(build_only: true)
+        it 'labels the skipped deployment and displays its registered task definition' do
+          deploy_job.update!(skip_deploy: true)
 
           get :show, params: { id: deploy_job.id }
 
-          expect(response.body).to include('Build only', 'new_task_definition_arn')
+          expect(response.body).to include('Skip deployment', 'new_task_definition_arn')
         end
 
         it 'shows unknown for existing CLI records' do

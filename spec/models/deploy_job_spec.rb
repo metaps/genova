@@ -2,7 +2,7 @@ require 'rails_helper'
 require 'securerandom'
 
 RSpec.describe DeployJob, type: :model do
-  describe 'build-only jobs' do
+  describe 'jobs that skip deployment' do
     let(:params) do
       { mode: :manual, type: :service, account: Settings.github.account,
         repository: 'repository', cluster: 'cluster', service: 'api', branch: 'develop', status: :success }
@@ -10,23 +10,23 @@ RSpec.describe DeployJob, type: :model do
 
     before { DeployJob.collection.drop }
 
-    it 'keeps the last actual deployment when a newer build-only job succeeds' do
+    it 'keeps the last actual deployment when a newer job succeeds with deployment skipped' do
       deployed = DeployJob.create!(params.merge(id: 'deployed', created_at: 2.minutes.ago))
-      # Simulate records created before the build_only field was added.
-      DeployJob.collection.find('_id' => deployed.id).update_one('$unset' => { 'build_only' => '' })
-      DeployJob.create!(params.merge(id: 'built', created_at: 1.minute.ago, build_only: true))
+      # Simulate records created before the skip_deploy field was added.
+      DeployJob.collection.find('_id' => deployed.id).update_one('$unset' => { 'skip_deploy' => '' })
+      DeployJob.create!(params.merge(id: 'built', created_at: 1.minute.ago, skip_deploy: true))
 
       expect(DeployJob.latest_deployments['cluster'].map { |item| item[:id] }).to eq(['deployed'])
     end
 
-    it 'does not show a build-only target as a deployed target' do
-      DeployJob.create!(params.merge(id: 'built', build_only: true))
+    it 'does not list a target whose deployment was skipped' do
+      DeployJob.create!(params.merge(id: 'built', skip_deploy: true))
 
       expect(DeployJob.latest_deployments).to eq({})
     end
 
-    it 'never creates Git deployment tags for build-only jobs' do
-      job = DeployJob.create!(params.merge(id: 'built', build_only: true))
+    it 'never creates Git deployment tags when deployment is skipped' do
+      job = DeployJob.create!(params.merge(id: 'built', skip_deploy: true))
       allow(Settings.github).to receive(:deployment_tag).and_return(true)
       expect(Genova::CodeManager::Git).not_to receive(:new)
 

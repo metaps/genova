@@ -64,8 +64,8 @@
             <td><%= deploy_job.mode %></td>
             <td>
               <%= type_tag(deploy_job.type).html_safe %>
-              <% if deploy_job.build_only? %>
-                <span class="tag is-info">Build only</span>
+              <% if deploy_job.skip_deploy? %>
+                <span class="tag is-info">Skip deployment</span>
               <% end %>
             </td>
             <td><%= deploy_job.cluster %></td>

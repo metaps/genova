@@ -1,7 +1,7 @@
 require 'rails_helper'
 require 'securerandom'
 
-RSpec.describe 'Build-only deployment' do
+RSpec.describe 'Deployment skipped after building and pushing images' do
   %i[service run_task scheduled_task].each do |type|
     context "for #{type}" do
       let(:job) do
@@ -9,7 +9,7 @@ RSpec.describe 'Build-only deployment' do
           id: SecureRandom.uuid, mode: :manual, type: type, status: :initial,
           account: Settings.github.account, repository: 'repository', branch: 'develop',
           cluster: 'cluster', service: 'api', run_task: 'migration',
-          scheduled_task_rule: 'nightly', scheduled_task_target: 'target', build_only: true
+          scheduled_task_rule: 'nightly', scheduled_task_target: 'target', skip_deploy: true
         )
       end
       let(:config) do

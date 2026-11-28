@@ -42,7 +42,7 @@ module Genova
         task_definition = create_task(task_definition_path, run_task_config[:task_overrides], @deploy_job.label)
 
         push_image(run_task_config[:containers], task_definition, @deploy_job.label)
-        return complete_build(task_definition) if @deploy_job.build_only?
+        return complete_build(task_definition) if @deploy_job.skip_deploy?
 
         options = {
           desired_count: run_task_config[:desired_count],
@@ -72,7 +72,7 @@ module Genova
         task_definition = create_task(task_definition_path, service_config[:task_overrides], @deploy_job.label)
 
         push_image(service_config[:containers], task_definition, @deploy_job.label)
-        return complete_build(task_definition) if @deploy_job.build_only?
+        return complete_build(task_definition) if @deploy_job.skip_deploy?
 
         service_client = Deployer::Service::Client.new(@deploy_job, @logger, async_wait: @options[:async_wait])
 
@@ -108,7 +108,7 @@ module Genova
         @deploy_job.task_definition_arn = task_definition.task_definition_arn
 
         push_image(target_config[:containers], task_definition, @deploy_job.label)
-        return complete_build(task_definition) if @deploy_job.build_only?
+        return complete_build(task_definition) if @deploy_job.skip_deploy?
 
         rule_config = deploy_config.find_scheduled_task_rule(@deploy_job.cluster, @deploy_job.scheduled_task_rule)
         deploy_pre_hook
@@ -183,7 +183,7 @@ module Genova
         task_client = Ecs::Task::Client.new(@logger)
 
         @task_definitions[task_definition_path] = task_client.register(task_definition_path, task_overrides, tag:) unless @task_definitions.include?(task_definition_path)
-        if @deploy_job.build_only?
+        if @deploy_job.skip_deploy?
           @deploy_job.update!(task_definition_arn: @task_definitions[task_definition_path].task_definition_arn)
         end
 

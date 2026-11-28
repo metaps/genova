@@ -24,7 +24,7 @@ module Genova
                   slack_user_id: options[:slack_user_id],
                   slack_user_name: options[:slack_user_name],
                   linux_user_name: options[:linux_user_name],
-                  build_only: options[:build_only] == true,
+                  skip_deploy: options[:skip_deploy] == true,
                   slack_timestamp: options[:slack_timestamp],
                   account: Settings.github.account,
                   repository: repository_settings.present? ? repository_settings[:name] : repository_name,
@@ -52,7 +52,7 @@ module Genova
               end
             end
 
-            callback.complete_steps(user: options[:slack_user_id], build_only: options[:build_only])
+            callback.complete_steps(user: options[:slack_user_id], skip_deploy: options[:skip_deploy])
           end
 
           # Resolved up front so that a step defined with an unusable `alias` is rejected before
