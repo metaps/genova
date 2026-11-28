@@ -18,9 +18,9 @@ For workflows, the option applies to every resource in every step, including
 run tasks such as database migrations: their images are built, but the tasks
 are not executed. Repeated build targets are processed in workflow order.
 
-Images are pushed with both `latest` and `build-<job ID>` tags, as in a normal
-deployment. `--tag` still selects a Git tag, not an ECR image tag. `--no-cache`
-can be used to disable the Docker build cache. Runtime options
+Images are pushed only with the `build-<job ID>` tag. The ECR `latest` tag is
+left untouched. `--tag` selects the Git tag to build from.
+`--no-cache` can be used to disable the Docker build cache. Runtime options
 `--override-container` and `--override-command` cannot be combined with
 `--skip-deploy`.
 

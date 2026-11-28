@@ -53,7 +53,7 @@ RSpec.describe 'Deployment skipped after building and pushing images' do
       it 'registers a task definition and pushes the image, then completes without deploying' do
         expect(task_client).to receive(:register).with('/repo/config/task.yml', nil, tag: job.label).ordered.and_return(task_definition)
         expect(docker_client).to receive(:build_image).with(config[:containers][0], 'app/api').ordered.and_return(1.5)
-        expect(ecr_client).to receive(:push_image).with(job.label, 'app/api').ordered
+        expect(ecr_client).to receive(:push_image).with(job.label, 'app/api', push_latest: false).ordered
         expect(job).not_to receive(:update_status_deploying)
 
         runner.run
