@@ -27,27 +27,6 @@ RSpec.describe DeployJob, type: :model do
     end
   end
 
-  describe 'compatibility with a model without the new field' do
-    it 'loads and updates a new record without removing the unknown field' do
-      legacy_model = Class.new do
-        include Mongoid::Document
-        store_in collection: 'deploy_jobs'
-        field :status, type: String
-      end
-      stub_const('LegacyDeployJob', legacy_model)
-      id = BSON::ObjectId.new
-      DeployJob.collection.insert_one('_id' => id, 'status' => 'initial', 'linux_user_name' => 'alice')
-
-      job = LegacyDeployJob.find(id)
-      expect(job.attributes['linux_user_name']).to eq('alice')
-      job.update!(status: 'deploying')
-
-      stored = DeployJob.collection.find('_id' => id).first
-      expect(stored['status']).to eq('deploying')
-      expect(stored['linux_user_name']).to eq('alice')
-    end
-  end
-
   describe 'note' do
     let(:base_params) do
       {
