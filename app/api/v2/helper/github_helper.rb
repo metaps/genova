@@ -4,6 +4,7 @@ module V2
       extend Grape::API::Helpers
 
       def verify_webhook_signature?(payload)
+        return false if Settings.github.secret_key.blank?
         return false unless request.env['HTTP_X_HUB_SIGNATURE']
         return false if payload.blank?
 
@@ -33,7 +34,10 @@ module V2
       end
 
       def verify_actions_secret_key?
-        Settings.github.secret_key == request.env['HTTP_X_GITHUB_SECRET_KEY']
+        return false if Settings.github.secret_key.blank?
+        return false unless request.env['HTTP_X_GITHUB_SECRET_KEY']
+
+        Rack::Utils.secure_compare(Settings.github.secret_key, request.env['HTTP_X_GITHUB_SECRET_KEY'])
       end
 
       def parse_actions_data(data)

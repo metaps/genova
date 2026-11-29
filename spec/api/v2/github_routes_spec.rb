@@ -48,7 +48,7 @@ module V2
       end
 
       before do
-        allow(Settings.github).to receive(:secret_key).and_return('')
+        allow(Settings.github).to receive(:secret_key).and_return('secret_key')
 
         remove_key = Genova::Sidekiq::JobStore.send(:generate_key, 'pushed_at:pushed_at')
         Genova::RedisPool.get.del(remove_key)
@@ -102,6 +102,25 @@ module V2
         it 'should return error' do
           post('/api/v2/github/push', params: webhook_pushed_commit, headers: { 'CONTENT_TYPE' => 'application/json' })
           expect(response).to have_http_status :forbidden
+        end
+      end
+
+      context 'when secret key is not set' do
+        [nil, ''].each do |secret_key|
+          context "when secret key is #{secret_key.inspect}" do
+            let(:signature) { "sha1=#{OpenSSL::HMAC.hexdigest(OpenSSL::Digest.new('sha1'), '', webhook_pushed_commit)}" }
+
+            before do
+              allow(Settings.github).to receive(:secret_key).and_return(secret_key)
+            end
+
+            it 'should return error' do
+              allow(Github::DeployWorker).to receive(:perform_async)
+              post('/api/v2/github/push', params: webhook_pushed_commit, headers: { 'HTTP_X_HUB_SIGNATURE' => signature, 'CONTENT_TYPE' => 'application/json' })
+              expect(response).to have_http_status :forbidden
+              expect(Github::DeployWorker).not_to have_received(:perform_async)
+            end
+          end
         end
       end
 
@@ -172,8 +191,12 @@ module V2
         )
       end
 
+      before do
+        allow(Settings.github).to receive(:secret_key).and_return('secret_key')
+      end
+
       context 'when valid secret key' do
-        let(:headers) { { 'HTTP_X_GITHUB_SECRET_KEY' => Settings.github.secret_key, 'CONTENT_TYPE' => 'application/json' } }
+        let(:headers) { { 'HTTP_X_GITHUB_SECRET_KEY' => 'secret_key', 'CONTENT_TYPE' => 'application/json' } }
 
         context 'when branch is pushed' do
           it 'should return success' do
@@ -207,6 +230,38 @@ module V2
           post('/api/v2/github/actions/push', params: actions_pushed_commit, headers:)
 
           expect(Oj).not_to have_received(:load)
+        end
+      end
+
+      context 'when secret key header is missing' do
+        it 'should return error' do
+          allow(Github::DeployWorker).to receive(:perform_async)
+          post('/api/v2/github/actions/push', params: actions_pushed_commit, headers: { 'CONTENT_TYPE' => 'application/json' })
+          expect(response).to have_http_status :forbidden
+        end
+      end
+
+      context 'when secret key is not set' do
+        [nil, ''].each do |secret_key|
+          context "when secret key is #{secret_key.inspect}" do
+            before do
+              allow(Settings.github).to receive(:secret_key).and_return(secret_key)
+            end
+
+            it 'should return error without header' do
+              allow(Github::DeployWorker).to receive(:perform_async)
+              post('/api/v2/github/actions/push', params: actions_pushed_commit, headers: { 'CONTENT_TYPE' => 'application/json' })
+              expect(response).to have_http_status :forbidden
+              expect(Github::DeployWorker).not_to have_received(:perform_async)
+            end
+
+            it 'should return error with empty header' do
+              allow(Github::DeployWorker).to receive(:perform_async)
+              post('/api/v2/github/actions/push', params: actions_pushed_commit, headers: { 'HTTP_X_GITHUB_SECRET_KEY' => '', 'CONTENT_TYPE' => 'application/json' })
+              expect(response).to have_http_status :forbidden
+              expect(Github::DeployWorker).not_to have_received(:perform_async)
+            end
+          end
         end
       end
     end
