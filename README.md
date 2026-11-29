@@ -33,14 +33,28 @@ If the command fails or returns no user, the recorded name is `unknown`. The dep
 job page shows this name or the Slack user under **Executor**; older CLI records
 without a name show `unknown`.
 
-When running the CLI inside a container, run `who am i` on the host and pass the
-result explicitly, since the container normally cannot access the host login record:
+When running the CLI inside a container, prefer the host's `GENOVA_DEPLOY_USER`
+if it is nonblank, or fall back to `who am i` on the host. If neither provides a
+name, omit the override so the container can use its configured value.
 
 ```sh
-deploy_user=$(who am i | awk '{print $1}')
-docker compose exec \
-  -e GENOVA_DEPLOY_USER="${deploy_user:-unknown}" \
-  rails bundle exec thor genova:deploy service --repository repository --service service
+(
+  deploy_user=${GENOVA_DEPLOY_USER:-}
+  case "$deploy_user" in
+    *[![:space:]]*) ;;
+    *)
+      login_record=$(who am i 2>/dev/null) || login_record=
+      deploy_user=$(printf '%s\n' "$login_record" | awk 'NF { print $1; exit }')
+      ;;
+  esac
+
+  set --
+  if [ -n "$deploy_user" ]; then
+    set -- -e "GENOVA_DEPLOY_USER=$deploy_user"
+  fi
+  docker compose exec "$@" \
+    rails bundle exec thor genova:deploy service --repository repository --service service
+)
 ```
 
 ## How Deployment Works
