@@ -1,6 +1,8 @@
 module Genova
   module Ecs
     class Client
+      CPU_ARCHITECTURES = { 'linux/amd64' => 'X86_64', 'linux/arm64' => 'ARM64' }.freeze
+
       def initialize(deploy_job, options, logger)
         @deploy_job = deploy_job
         @code_manager = CodeManager::Git.new(
@@ -67,11 +69,12 @@ module Genova
         service_config = @code_manager.deploy_config.find_service(@deploy_job.cluster, @deploy_job.service).deep_dup
         resolve_container_overrides!(service_config)
         merge_container_overrides_into_task_overrides!(service_config)
+        apply_service_platform!(service_config)
 
         task_definition_path = @code_manager.task_definition_config_path("config/#{service_config[:path]}")
         task_definition = create_task(task_definition_path, service_config[:task_overrides], @deploy_job.label)
 
-        push_image(service_config[:containers], task_definition, @deploy_job.label)
+        push_image(service_config[:containers], task_definition, @deploy_job.label, **service_config.slice(:platform))
         return complete_build(task_definition) if @deploy_job.skip_deploy?
 
         service_client = Deployer::Service::Client.new(@deploy_job, @logger, async_wait: @options[:async_wait])
@@ -156,7 +159,17 @@ module Genova
         @deploy_job.update_status_provisioning(commit_id)
       end
 
-      def push_image(containers_config, task_definition, tag)
+      def apply_service_platform!(service_config)
+        return unless service_config.key?(:platform)
+
+        service_config[:task_overrides] ||= {}
+        service_config[:task_overrides][:runtime_platform] = {
+          cpu_architecture: CPU_ARCHITECTURES.fetch(service_config[:platform]),
+          operating_system_family: 'LINUX'
+        }
+      end
+
+      def push_image(containers_config, task_definition, tag, **build_options)
         count = 0
         @deploy_job.docker_build_time = 0
 
@@ -166,7 +179,7 @@ module Genova
 
           repository_name = container_definition[:image].match(%r{/([^:]+)})[1]
 
-          @deploy_job.docker_build_time += @docker_client.build_image(container_config, repository_name)
+          @deploy_job.docker_build_time += @docker_client.build_image(container_config, repository_name, **build_options)
           @ecr_client.push_image(tag, repository_name, push_latest: !@deploy_job.skip_deploy?)
 
           count += 1

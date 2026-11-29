@@ -1,3 +1,5 @@
+require 'shellwords'
+
 module Genova
   module Docker
     class Client
@@ -11,7 +13,7 @@ module Genova
         @cipher = Genova::Utils::Cipher.new(logger)
       end
 
-      def build_image(container_config, repository_name)
+      def build_image(container_config, repository_name, platform: nil)
         @logger.info('Building image...')
         build = parse_docker_build(container_config[:build])
 
@@ -23,7 +25,7 @@ module Genova
 
         @logger.info("Detect docker build path [#{docker_base_path}]")
 
-        base_command = build_base_command(repository_name, docker_file_path)
+        base_command = build_base_command(repository_name, docker_file_path, platform:)
 
         command = "#{base_command}#{build[:build_args_string]} #{docker_base_path}"
         filtered_command = "#{base_command}#{build[:build_args_filtered_string]} #{docker_base_path}"
@@ -43,7 +45,7 @@ module Genova
 
       private
 
-      def build_base_command(repository_name, docker_file_path)
+      def build_base_command(repository_name, docker_file_path, platform:)
         options = {
           '-t': "#{repository_name}:latest",
           '-f': docker_file_path,
@@ -51,6 +53,7 @@ module Genova
         }
         options['-m'] = Settings.docker.build.memory if Settings.dig('docker', 'build', 'memory').present?
         options['--no-cache'] = nil if @no_cache
+        options['--platform'] = Shellwords.escape(platform) if platform
 
         "docker build #{options.map { |key, value| "#{key}#{value.present? ? " #{value}" : ''}" }.join(' ')}"
       end

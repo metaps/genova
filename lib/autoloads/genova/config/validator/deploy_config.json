@@ -167,6 +167,7 @@
                 "required": ["path", "containers"],
                 "properties": {
                   "path": { "type": "string" },
+                  "platform": { "type": "string", "enum": ["linux/amd64", "linux/arm64"] },
                   "task_overrides": { "type": "object" },
                   "containers": { "$ref": "#/definitions/containers" },
                   "container_overrides": { "$ref": "#/definitions/container_overrides" },

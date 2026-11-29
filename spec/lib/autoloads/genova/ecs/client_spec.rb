@@ -177,6 +177,34 @@ module Genova
         describe 'deploy_service' do
           let(:service_client) { double(Ecs::Deployer::Service::Client) }
 
+          { 'linux/amd64' => 'X86_64', 'linux/arm64' => 'ARM64' }.each do |platform, architecture|
+            it "uses #{platform} for every build and for the ECS task definition" do
+              containers = [{ name: 'web', build: '.' }, { name: 'app', build: { context: '..' } }]
+              allow(deploy_config).to receive(:find_service).and_return(
+                path: 'service.yml',
+                platform: platform,
+                containers: containers,
+                task_overrides: { cpu: '512', runtime_platform: { operating_system_family: 'WINDOWS_SERVER_2022_CORE' } }
+              )
+              allow(task_definition).to receive(:[]).with(:container_definitions).and_return(
+                [{ name: 'web', image: 'example.com/web:latest' }, { name: 'app', image: 'example.com/app:latest' }]
+              )
+              allow(Ecs::Deployer::Service::Client).to receive(:new).and_return(service_client)
+              allow(service_client).to receive(:exist?).and_return(true)
+              allow(service_client).to receive(:update)
+
+              client.deploy_service
+
+              expect(task_client).to have_received(:register).with(
+                'task_definition_path',
+                { cpu: '512', runtime_platform: { cpu_architecture: architecture, operating_system_family: 'LINUX' } },
+                tag: deploy_job.label
+              )
+              expect(docker_client).to have_received(:build_image).with(containers[0], 'web', platform: platform)
+              expect(docker_client).to have_received(:build_image).with(containers[1], 'app', platform: platform)
+            end
+          end
+
           it 'should not error' do
             allow(deploy_config).to receive(:find_service).and_return(
               containers: [
