@@ -1,5 +1,6 @@
 {
   "definitions": {
+    "platform": { "type": "string", "enum": ["linux/amd64", "linux/arm64"] },
     "containers": {
       "type": "array",
       "items": {
@@ -136,6 +137,7 @@
                   "desired_count": { "type": "number" },
                   "group": { "type": "string" },
                   "path": { "type": "string" },
+                  "platform": { "$ref": "#/definitions/platform" },
                   "task_overrides": { "type": "object" },
                   "task_role": { "type": "string" },
                   "task_execution_role": { "type": "string" },
@@ -167,7 +169,7 @@
                 "required": ["path", "containers"],
                 "properties": {
                   "path": { "type": "string" },
-                  "platform": { "type": "string", "enum": ["linux/amd64", "linux/arm64"] },
+                  "platform": { "$ref": "#/definitions/platform" },
                   "task_overrides": { "type": "object" },
                   "containers": { "$ref": "#/definitions/containers" },
                   "container_overrides": { "$ref": "#/definitions/container_overrides" },
@@ -215,6 +217,7 @@
                       "cloudwatch_event_iam_role": { "type": "string" },
                       "depend_service": { "type": "string" },
                       "path": { "type": "string" },
+                      "platform": { "$ref": "#/definitions/platform" },
                       "task_overrides": { "type": "object" },
                       "desired_count": { "type": "number" },
                       "container_overrides": { "$ref": "#/definitions/container_overrides" },
