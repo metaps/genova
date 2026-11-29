@@ -36,8 +36,22 @@ module Genova
             let(:type) { 'service' }
             let(:resources) { ['resource'] }
 
-            it 'should not error' do
-              expect { Runner.call(steps, StdoutHook.new, mode: DeployJob.mode.find_value(:manual).to_sym) }.to_not raise_error
+            it 'deploys a CLI workflow without posting to Slack' do
+              expect(Slack::Interactive::Bot).not_to receive(:new)
+              expect(runner).to receive(:run)
+
+              Runner.call(steps, StdoutHook.new, mode: :manual)
+            end
+
+            it 'posts and removes the stop button when a Slack thread is present' do
+              callback = instance_double(SlackHook, start_step: nil, start_deploy: nil, complete_deploy: nil, complete_steps: nil)
+              allow(chat).to receive(:ts).and_return('123.002')
+              expect(Slack::Interactive::Bot).to receive(:new).with(parent_message_ts: '123.001').and_return(bot)
+              expect(bot).to receive(:show_stop_button).ordered.and_return(chat)
+              expect(runner).to receive(:run).ordered
+              expect(bot).to receive(:delete_message).with('123.002').ordered
+
+              Runner.call(steps, callback, mode: :slack, slack_timestamp: '123.001')
             end
 
             it 'stores note in deploy job' do

@@ -15,6 +15,10 @@ RSpec.describe DeployJobsController, type: :controller do
   end
 
   describe 'GET #index' do
+    before do
+      DeployJob.collection.drop
+    end
+
     it 'should return success' do
       get :index
       expect(response).to have_http_status(:ok)
@@ -24,12 +28,23 @@ RSpec.describe DeployJobsController, type: :controller do
       render_views
 
       it 'labels the job to indicate deployment is skipped' do
-        DeployJob.collection.drop
         deploy_job.update!(skip_deploy: true, branch: 'develop')
 
         get :index
 
         expect(response.body).to include('Skip deployment')
+      end
+    end
+
+    context 'when DeployJob has neither branch nor tag' do
+      render_views
+
+      it 'should render successfully' do
+        deploy_job
+
+        expect { get :index }.not_to raise_error
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to match(/>\s*-\s*<\/td>/)
       end
     end
   end
