@@ -1,5 +1,6 @@
 require 'rails_helper'
 require 'securerandom'
+require 'tempfile'
 
 RSpec.describe 'Deployment skipped after building and pushing images' do
   %i[service run_task scheduled_task].each do |type|
@@ -17,16 +18,13 @@ RSpec.describe 'Deployment skipped after building and pushing images' do
           task_role: 'unused-role', task_execution_role: 'unused-execution-role' }
       end
       let(:deploy_config) { double('deploy_config') }
-      let(:code_manager) { double('code_manager', update: 'commit-id', update_submodule: nil, deploy_config: deploy_config, base_path: '/repo', task_definition_config_path: '/repo/config/task.yml') }
+      let(:task_template) { Tempfile.new(['task', '.yml']) }
+      let(:image_repository) { '123456789012.dkr.ecr.ap-northeast-1.amazonaws.com/app/api' }
+      let(:task_definition_arn) { 'arn:aws:ecs:ap-northeast-1:123456789012:task-definition/api:42' }
+      let(:code_manager) { double('code_manager', update: 'commit-id', update_submodule: nil, deploy_config: deploy_config, base_path: '/repo', task_definition_config_path: task_template.path) }
       let(:docker_client) { double('docker_client', build_image: 1.5) }
       let(:ecr_client) { double('ecr_client', authenticate: nil, push_image: nil) }
-      let(:task_definition) do
-        Aws::ECS::Types::TaskDefinition.new(
-          task_definition_arn: 'arn:aws:ecs:ap-northeast-1:123456789012:task-definition/api:42',
-          container_definitions: [Aws::ECS::Types::ContainerDefinition.new(name: 'web', image: '123456789012.dkr.ecr.ap-northeast-1.amazonaws.com/app/api:latest')]
-        )
-      end
-      let(:task_client) { double('task_client', register: task_definition) }
+      let(:ecs_client) { Aws::ECS::Client.new(stub_responses: true) }
       let(:runner) { Genova::Deploy::Runner.new(job) }
 
       before do
@@ -40,7 +38,22 @@ RSpec.describe 'Deployment skipped after building and pushing images' do
         allow(Genova::Docker::Registry).to receive(:new).and_return(double(login: nil))
         allow(Genova::Docker::Client).to receive(:new).and_return(docker_client)
         allow(Genova::Ecr::Client).to receive(:new).and_return(ecr_client)
-        allow(Genova::Ecs::Task::Client).to receive(:new).and_return(task_client)
+        File.write(task_template.path, {
+          family: 'api',
+          container_definitions: [
+            { name: 'web', image: "#{image_repository}:latest" },
+            { name: 'proxy', image: 'nginx:1.28' }
+          ]
+        }.to_yaml)
+        ecs_client.stub_responses(:register_task_definition, lambda do |context|
+          {
+            task_definition: {
+              task_definition_arn:,
+              container_definitions: context.params[:container_definitions]
+            }
+          }
+        end)
+        allow(Aws::ECS::Client).to receive(:new).and_return(ecs_client)
 
         expect(Genova::Ecs::Deployer::Service::Client).not_to receive(:new)
         expect(Genova::Ecs::Deployer::RunTask::Client).not_to receive(:new)
@@ -50,8 +63,15 @@ RSpec.describe 'Deployment skipped after building and pushing images' do
         expect(job).not_to receive(:finished)
       end
 
+      after { task_template.close! }
+
       it 'registers a task definition and pushes the image, then completes without deploying' do
-        expect(task_client).to receive(:register).with('/repo/config/task.yml', nil, tag: job.label).ordered.and_return(task_definition)
+        expect(ecs_client).to receive(:register_task_definition).with(hash_including(
+          container_definitions: [
+            { name: 'web', image: "#{image_repository}:#{job.label}" },
+            { name: 'proxy', image: 'nginx:1.28' }
+          ]
+        )).ordered.and_call_original
         expect(docker_client).to receive(:build_image).with(config[:containers][0], 'app/api').ordered.and_return(1.5)
         expect(ecr_client).to receive(:push_image).with(job.label, 'app/api', push_latest: false).ordered
         expect(job).not_to receive(:update_status_deploying)
@@ -59,7 +79,7 @@ RSpec.describe 'Deployment skipped after building and pushing images' do
         runner.run
 
         expect(job.reload.status).to eq('success')
-        expect(job.task_definition_arn).to eq(task_definition.task_definition_arn)
+        expect(job.task_definition_arn).to eq(task_definition_arn)
         expect(job.docker_build_time).to eq(1.5)
         expect(job.execution_time).to be >= 0
         expect(job.task_arns).to be_nil
@@ -74,7 +94,7 @@ RSpec.describe 'Deployment skipped after building and pushing images' do
         expect { runner.run }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
 
         expect(job.reload.status).to eq('failure')
-        expect(job.task_definition_arn).to eq(task_definition.task_definition_arn)
+        expect(job.task_definition_arn).to eq(task_definition_arn)
         expect(Genova::Deploy::Transaction.new(job.repository).running?).to be_falsey
       end
 
