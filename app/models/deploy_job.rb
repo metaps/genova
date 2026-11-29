@@ -12,6 +12,7 @@ class DeployJob
 
   field :id, type: String
   field :type, type: String
+  field :skip_deploy, type: Boolean, default: false
   field :status, type: String
   field :mode, type: String
   field :slack_user_id, type: String
@@ -73,6 +74,7 @@ class DeployJob
         { 'type': DeployJob.type.find_value(:scheduled_task) }
       ] } },
       { '$match' => { 'status': 'success' } },
+      { '$match' => { 'skip_deploy': { '$ne': true } } },
       { '$group' => {
         '_id' => {
           'cluster': '$cluster',
@@ -183,6 +185,7 @@ class DeployJob
   end
 
   def finished
+    return if skip_deploy?
     return unless Settings.github.deployment_tag && branch.present?
 
     logger.info("Push tags to Git. [#{label}]")
