@@ -40,14 +40,12 @@ module Genova
 
                 callback.start_deploy(deploy_job:)
 
-                if options[:slack_timestamp].present?
-                  bot = Slack::Interactive::Bot.new(parent_message_ts: options[:slack_timestamp])
-                  canceller = bot.show_stop_button(deploy_job.id).ts
-                end
+                bot = Slack::Interactive::Bot.new(parent_message_ts: options[:slack_timestamp])
+                canceller = bot.show_stop_button(deploy_job.id).ts
 
                 Deploy::Runner.new(deploy_job, force: options[:force], async_wait: step[:async_wait], no_cache: options[:no_cache]).run
 
-                bot.delete_message(canceller) if bot
+                bot.delete_message(canceller)
                 callback.complete_deploy(deploy_job:)
               end
             end

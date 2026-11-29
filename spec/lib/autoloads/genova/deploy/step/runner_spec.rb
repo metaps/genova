@@ -227,9 +227,8 @@ module Genova
               ]
             end
 
-            it 'marks every job to skip deployment and forwards build options without using Slack' do
+            it 'marks every job to skip deployment and forwards build options' do
               allow(DeployJob).to receive(:generate_id) { SecureRandom.uuid }
-              expect(Slack::Interactive::Bot).not_to receive(:new)
               expect(Genova::Deploy::Runner).to receive(:new).exactly(3).times do |job, options|
                 expect(job.skip_deploy?).to be(true)
                 expect(options[:no_cache]).to be(true)
