@@ -1,0 +1,31 @@
+#!/bin/sh
+
+set -eu
+
+mode=run
+if [ "${1:-}" = --exec ]; then
+  mode=exec
+  shift
+fi
+
+deploy_user=${GENOVA_DEPLOY_USER:-}
+case "$deploy_user" in
+  *[![:space:]]*) ;;
+  *)
+    login_record=$(who am i 2>/dev/null) || login_record=
+    deploy_user=$(printf '%s\n' "$login_record" | awk 'NF { print $1; exit }')
+    ;;
+esac
+
+set -- -e "GENOVA_DEPLOY_USER=${deploy_user:-unknown}" \
+  rails bundle exec thor genova:deploy "$@"
+
+if [ ! -t 0 ]; then
+  set -- -T "$@"
+fi
+
+if [ "$mode" = exec ]; then
+  exec docker compose exec "$@"
+fi
+
+exec docker compose run --rm "$@"
