@@ -44,6 +44,16 @@ module Genova
               expect(command).to match(pattern)
             end
           end
+
+          it 'passes the requested platform to Docker' do
+            docker_client.build_image(container_config, 'web', platform: 'linux/arm64')
+
+            expect(Command::Executor).to have_received(:call).with(
+              a_string_including(' --platform linux/arm64 '),
+              anything,
+              filtered_command: a_string_including(' --platform linux/arm64 ')
+            )
+          end
         end
 
         context 'when build is hash' do
