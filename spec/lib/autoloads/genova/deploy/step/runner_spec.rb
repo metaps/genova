@@ -60,6 +60,12 @@ module Genova
               expect(DeployJob.last.note).to eq('note')
             end
 
+            it 'stores the CLI login user in the workflow deployment' do
+              Runner.call(steps, StdoutHook.new, mode: :manual, linux_user_name: 'alice')
+
+              expect(DeployJob.last.linux_user_name).to eq('alice')
+            end
+
             it 'truncates too long note before storing in deploy job' do
               Runner.call(
                 steps,
@@ -221,6 +227,32 @@ module Genova
               )
 
               expect(DeployJob.where(branch: 'priority').count).to eq(2)
+            end
+          end
+
+          context 'when building a workflow without deploying' do
+            let(:type) { 'service' }
+            let(:resources) { ['resource'] }
+            let(:steps) do
+              [
+                { type: 'service', resources: ['api'], cluster: 'cluster', repository: 'repository', branch: 'develop' },
+                { type: 'run_task', resources: ['migration'], cluster: 'cluster', repository: 'repository', branch: 'develop' },
+                { type: 'scheduled_task', resources: ['rule:target'], cluster: 'cluster', repository: 'repository', branch: 'develop' }
+              ]
+            end
+
+            it 'marks every job to skip deployment and forwards build options' do
+              allow(DeployJob).to receive(:generate_id) { SecureRandom.uuid }
+              expect(Genova::Deploy::Runner).to receive(:new).exactly(3).times do |job, options|
+                expect(job.skip_deploy?).to be(true)
+                expect(options[:no_cache]).to be(true)
+                runner
+              end
+
+              Runner.call(steps, StdoutHook.new, mode: :manual, skip_deploy: true, no_cache: true)
+
+              expect(DeployJob.count).to eq(3)
+              expect(DeployJob.all.map(&:skip_deploy?)).to all(be(true))
             end
           end
 

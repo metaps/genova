@@ -31,11 +31,25 @@ module Genova
         end
 
         context 'when repository exist.' do
-          it 'should image push' do
+          before do
             allow(ecr).to receive(:describe_repositories).and_return(repositories: [{ repository_name: 'repository' }])
+          end
 
-            ecr_client.push_image('imsage_tag', 'repository')
+          it 'pushes latest and the build tag by default' do
+            ecr_client.push_image('build-123', 'repository')
+
+            expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:latest')).ordered
+            expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:build-123')).ordered
             expect(image).to have_received(:push).twice
+          end
+
+          it 'tags and pushes only the build tag when push_latest is false' do
+            ecr_client.push_image('build-123', 'repository', push_latest: false)
+
+            expect(image).to have_received(:tag).with(repo: end_with('/repository'), tag: 'build-123').once
+            expect(image).to have_received(:tag).once
+            expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:build-123')).once
+            expect(image).to have_received(:push).once
           end
         end
 

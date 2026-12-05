@@ -17,19 +17,27 @@ module Genova
         end
 
         describe 'register' do
-          it 'should return new task' do
+          it 'registers literal image tags and substitutes placeholders for a normal deployment' do
             allow(File).to receive(:file?).and_return(true)
             allow(File).to receive(:read).and_return(
               {
-                container_definitions: []
+                container_definitions: [
+                  { name: 'app', image: 'registry.example.com/app:latest' },
+                  { name: 'worker', image: 'registry.example.com/worker:{{tag}}' }
+                ]
               }.to_yaml
             )
 
             allow(task_definition).to receive(:[]).with(:task_definition_arn)
             allow(register_task_definition_response).to receive(:[]).with(:task_definition).and_return(task_definition)
-            allow(ecs_client).to receive(:register_task_definition).and_return(register_task_definition_response)
+            expect(ecs_client).to receive(:register_task_definition).with(hash_including(
+              container_definitions: [
+                { name: 'app', image: 'registry.example.com/app:latest' },
+                { name: 'worker', image: 'registry.example.com/worker:build-123' }
+              ]
+            )).and_return(register_task_definition_response)
 
-            expect(task_client.register(any_args)).to be_a(task_definition.class)
+            expect(task_client.register('task.yml', nil, tag: 'build-123')).to eq(task_definition)
           end
         end
 

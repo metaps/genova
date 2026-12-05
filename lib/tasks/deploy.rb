@@ -9,8 +9,16 @@ module GenovaCli
     class_option :tag, desc: 'Tag to deploy.'
     class_option :note, desc: 'Arbitrary text to attach to the deploy job.'
     class_option :verbose, default: false, type: :boolean, aliases: :v, desc: 'Outputting detailed logs.'
+    class_option :skip_deploy, default: false, type: :boolean, desc: 'Register the task definition and push images without deploying.'
 
     no_commands do
+      def linux_user_name
+        @linux_user_name ||= begin
+          user = ENV['GENOVA_DEPLOY_USER'].to_s.strip
+          user.empty? ? 'unknown' : user
+        end
+      end
+
       def prepare(options)
         options[:branch] = Settings.github.default_branch if options[:branch].nil? && options[:tag].nil?
         return if options[:repository].nil? || options[:target].nil?
@@ -25,8 +33,13 @@ module GenovaCli
       end
 
       def deploy(options)
+        executor = linux_user_name
+        if options[:skip_deploy] && (options[:override_container].present? || options[:override_command].present?)
+          raise ::Genova::Exceptions::InvalidArgumentError, '--skip-deploy cannot be combined with --override-container or --override-command.'
+        end
         validate_note!(options[:note])
-        return if options[:interactive] && !HighLine.new.agree('> Do you want to deploy? (y/n): ', '')
+        prompt = options[:skip_deploy] ? '> Do you want to build and push images without deploying? (y/n): ' : '> Do you want to deploy? (y/n): '
+        return if options[:interactive] && !HighLine.new.agree(prompt, '')
 
         prepare(options)
         repository_settings = ::Genova::Config::SettingsHelper.find_repository(options[:repository])
@@ -34,6 +47,8 @@ module GenovaCli
         deploy_job = DeployJob.new(
           id: DeployJob.generate_id,
           mode: DeployJob.mode.find_value(:manual).to_sym,
+          linux_user_name: executor,
+          skip_deploy: options[:skip_deploy] == true,
           type: options[:type],
           alias: repository_settings.present? ? repository_settings[:alias] : nil,
           account: Settings.github.account,
@@ -116,13 +131,17 @@ module GenovaCli
     desc 'workflow', 'Execute step deployment using workflow.'
     option :name, requred: true, aliases: :n, desc: 'Workflow name to deploy.'
     def workflow
+      executor = linux_user_name
       validate_note!(options[:note])
 
       ::Genova::Deploy::Workflow::Runner.call(
         options[:name],
         ::Genova::Deploy::Step::StdoutHook.new,
         mode: DeployJob.mode.find_value(:manual),
+        linux_user_name: executor,
         force: options[:force],
+        skip_deploy: options[:skip_deploy],
+        no_cache: options.key?(:'no-cache'),
         note: options[:note]
       )
     end

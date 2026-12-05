@@ -69,6 +69,7 @@ module Genova
             allow(Ecs::Deployer::RunTask::Client).to receive(:new).and_return(run_task_client)
 
             expect { client.deploy_run_task }.to_not raise_error
+            expect(ecr_client).to have_received(:push_image).with(deploy_job.label, 'xxx', push_latest: true)
           end
 
           it 'resolves environment_from_files in container_overrides' do
