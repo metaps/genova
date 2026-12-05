@@ -25,38 +25,6 @@ genova has the following features.
   * GitHub Webhooks
 * Provides a web console to manage deployment status
 
-CLI deployments (including workflows) record `GENOVA_DEPLOY_USER` as `linux_user_name`
-when provided, with surrounding whitespace removed. If it is unset or blank, the CLI
-uses the first field returned by `who am i`. The command inherits the CLI's standard
-input to identify the login session before switching to the deployment account.
-If the command fails or returns no user, the recorded name is `unknown`. The deploy
-job page shows this name or the Slack user under **Executor**; older CLI records
-without a name show `unknown`.
-
-When running the CLI inside a container, prefer the host's `GENOVA_DEPLOY_USER`
-if it is nonblank, or fall back to `who am i` on the host. If neither provides a
-name, omit the override so the container can use its configured value.
-
-```sh
-(
-  deploy_user=${GENOVA_DEPLOY_USER:-}
-  case "$deploy_user" in
-    *[![:space:]]*) ;;
-    *)
-      login_record=$(who am i 2>/dev/null) || login_record=
-      deploy_user=$(printf '%s\n' "$login_record" | awk 'NF { print $1; exit }')
-      ;;
-  esac
-
-  set --
-  if [ -n "$deploy_user" ]; then
-    set -- -e "GENOVA_DEPLOY_USER=$deploy_user"
-  fi
-  docker compose exec "$@" \
-    rails bundle exec thor genova:deploy service --repository repository --service service
-)
-```
-
 ## How Deployment Works
 
 genova requires you to build and run a server in your local environment or in an AWS environment.
