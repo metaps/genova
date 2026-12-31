@@ -29,12 +29,15 @@ module Genova
           describe 'update' do
             let(:service_provisioning_worker) { double(::Ecs::ServiceProvisioningWorker) }
 
-            it 'raises an error of the monitoring' do
-              allow(ecs_client).to receive(:update_service).and_return(double(service: double(task_definition: 'arn')))
+            it 'sends the service parameters and raises an error of the monitoring' do
+              expect(ecs_client).to receive(:update_service)
+                .with(hash_including(desired_count: 2, force_new_deployment: true, health_check_grace_period_seconds: 30))
+                .and_return(double(service: double(task_definition: 'arn')))
               allow(service_provisioning_worker).to receive(:monitor).and_raise(Exceptions::DeployTimeoutError)
               allow(::Ecs::ServiceProvisioningWorker).to receive(:new).and_return(service_provisioning_worker)
 
-              expect { service_client.update('arn') }.to raise_error(Exceptions::DeployTimeoutError)
+              expect { service_client.update('arn', desired_count: 2, force_new_deployment: true, health_check_grace_period_seconds: 30) }
+                .to raise_error(Exceptions::DeployTimeoutError)
             end
 
             it 'should return service arn' do
