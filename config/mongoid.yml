@@ -1,9 +1,15 @@
+<%
+  # Standalone mode does not connect to MongoDB, but Mongoid requires a valid configuration.
+  standalone = ENV['GENOVA_STANDALONE'] == 'true'
+  database = ENV['MONGO_DB'] || ('genova' if standalone)
+  host = "#{ENV['MONGO_HOST'] || ('localhost' if standalone)}:#{ENV['MONGO_PORT'] || (27017 if standalone)}"
+%>
 default: &default
   clients:
     default:
-      database: <%= ENV.fetch('MONGO_DB', 'genova') %>
+      database: <%= database %>
       hosts:
-        - <%= ENV.fetch('MONGO_HOST', 'localhost') %>:<%= ENV.fetch('MONGO_PORT', 27017) %>
+        - <%= host %>
   options:
     raise_not_found_error: false
 
@@ -16,7 +22,7 @@ test:
     default:
       database: <%= ENV['MONGO_DB_TEST'] %>
       hosts:
-        - <%= ENV.fetch('MONGO_HOST', 'localhost') %>:<%= ENV.fetch('MONGO_PORT', 27017) %>
+        - <%= host %>
 
 production:
   <<: *default

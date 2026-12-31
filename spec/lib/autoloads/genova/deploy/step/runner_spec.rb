@@ -25,7 +25,7 @@ module Genova
 
             allow(chat).to receive(:ts)
             allow(bot).to receive(:show_stop_button).and_return(chat)
-            allow(bot).to receive(:delete_message)
+            allow(bot).to receive(:delete_stop_button)
             allow(Slack::Interactive::Bot).to receive(:new).and_return(bot)
 
             allow(runner).to receive(:run)
@@ -49,7 +49,7 @@ module Genova
               expect(Slack::Interactive::Bot).to receive(:new).with(parent_message_ts: '123.001').and_return(bot)
               expect(bot).to receive(:show_stop_button).ordered.and_return(chat)
               expect(runner).to receive(:run).ordered
-              expect(bot).to receive(:delete_message).with('123.002').ordered
+              expect(bot).to receive(:delete_stop_button).with('123.002', instance_of(DeployJob)).ordered
 
               Runner.call(steps, callback, mode: :slack, slack_timestamp: '123.001')
             end
@@ -60,7 +60,7 @@ module Genova
               allow(runner).to receive(:run).and_raise(Exceptions::DeployTimeoutError)
 
               expect { Runner.call(steps * 2, callback, mode: :slack, slack_timestamp: '123.001') }.to raise_error(Exceptions::DeployTimeoutError)
-              expect(bot).to have_received(:delete_message).with('123.002').once
+              expect(bot).to have_received(:delete_stop_button).with('123.002', instance_of(DeployJob)).once
               expect(callback).to have_received(:start_step).once
             end
 

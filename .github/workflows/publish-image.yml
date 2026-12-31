@@ -7,6 +7,11 @@ on:
     tags:
       - 'v*'
 
+# An older run must not overwrite the image of a newer one.
+concurrency:
+  group: publish-image-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   packages: write
@@ -32,7 +37,7 @@ jobs:
       - name: Build and push
         run: |
           arch=$(tr '[:upper:]' '[:lower:]' <<< "$RUNNER_ARCH")
-          image="ghcr.io/$GITHUB_REPOSITORY"
+          image="ghcr.io/$(tr '[:upper:]' '[:lower:]' <<< "$GITHUB_REPOSITORY")"
 
           docker build \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \

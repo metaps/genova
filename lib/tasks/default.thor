@@ -11,6 +11,10 @@ module GenovaCli
   class Default < Thor
     namespace :genova
 
+    def self.exit_on_failure?
+      true
+    end
+
     desc 'deploy', 'Deploy application to Amazon ECS.'
     subcommand 'deploy', ::GenovaCli::Deploy
 

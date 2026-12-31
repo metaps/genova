@@ -9,7 +9,6 @@ module Genova
         @base_path = base_path
 
         ::Docker.options[:read_timeout] = Settings.ecr.read_timeout
-        ::Docker.logger = @logger
       end
 
       def authenticate
@@ -18,7 +17,7 @@ module Genova
         ::Docker.authenticate!(username:, password:, serveraddress: "https://#{@base_path}")
       end
 
-      def push_image(image_tag, repository_name, push_latest: true)
+      def push_image(image_tag, repository_name, push_latest: true, require_latest: false)
         next_token = nil
         has_repository = false
 
@@ -43,14 +42,15 @@ module Genova
 
         repository = "#{@base_path}/#{repository_name}"
         tags = push_latest ? [IMAGE_TAG_LATEST, image_tag] : [image_tag]
-        image = ::Docker::Image.get(repository_name)
+        # `latest` may already refer to the image of another deployment on the same Docker daemon.
+        image = ::Docker::Image.get("#{repository_name}:#{image_tag}")
         tags.each { |tag| image.tag(repo: repository, tag:) }
 
         tags.each do |tag|
           push(image, "#{repository}:#{tag}")
         rescue Exceptions::ImagePushError => e
-          # `latest` is not used by task definitions, and is always rejected if tags are immutable.
-          raise e unless tag == IMAGE_TAG_LATEST
+          # `latest` is always rejected if tags are immutable.
+          raise e if tag != IMAGE_TAG_LATEST || require_latest
 
           @logger.warn(e.message)
         end

@@ -29,6 +29,14 @@ module Genova
           describe 'update' do
             let(:service_provisioning_worker) { double(::Ecs::ServiceProvisioningWorker) }
 
+            it 'raises an error of the monitoring' do
+              allow(ecs_client).to receive(:update_service).and_return(double(service: double(task_definition: 'arn')))
+              allow(service_provisioning_worker).to receive(:monitor).and_raise(Exceptions::DeployTimeoutError)
+              allow(::Ecs::ServiceProvisioningWorker).to receive(:new).and_return(service_provisioning_worker)
+
+              expect { service_client.update('arn') }.to raise_error(Exceptions::DeployTimeoutError)
+            end
+
             it 'should return service arn' do
               update_service_response = double(Aws::ECS::Types::UpdateServiceResponse)
               service = double(Aws::ECS::Types::Service)

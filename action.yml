@@ -26,15 +26,18 @@ runs:
       env:
         ACTION_PATH: ${{ github.action_path }}
         ACTION_REF: ${{ github.action_ref }}
+        ACTION_REPOSITORY: ${{ github.action_repository }}
       run: |
-        image="ghcr.io/metaps/genova:$ACTION_REF-$(tr '[:upper:]' '[:lower:]' <<< "$RUNNER_ARCH")"
+        repository=$(tr '[:upper:]' '[:lower:]' <<< "$ACTION_REPOSITORY")
+        arch=$(tr '[:upper:]' '[:lower:]' <<< "$RUNNER_ARCH")
+        image="ghcr.io/$repository:$ACTION_REF-$arch"
 
         # Images are published only for `develop` and version tags.
         if docker pull -q "$image"; then
           docker tag "$image" genova-action
         else
           echo "$image is not available. Building it from the source."
-          docker build -q -t genova-action -f "$ACTION_PATH/docker/base/Dockerfile" "$ACTION_PATH"
+          docker build -t genova-action -f "$ACTION_PATH/docker/base/Dockerfile" "$ACTION_PATH"
         fi
 
     - name: Deploy
@@ -47,16 +50,19 @@ runs:
         INPUT_SETTINGS: ${{ inputs.settings }}
         INPUT_WORKFLOW: ${{ inputs.workflow }}
       run: |
-        settings_path="$RUNNER_TEMP/genova-settings.yml"
-        printf '%s\n' "$INPUT_SETTINGS" > "$settings_path"
+        if [[ -z "$GENOVA_GITHUB_TOKEN" ]]; then
+          echo '::error::github-token is empty.'
+          exit 1
+        fi
 
         args=("--name=$INPUT_WORKFLOW")
         [[ -z "$INPUT_BRANCH" ]] || args+=("--branch=$INPUT_BRANCH")
-        [[ -z "$INPUT_NOTE" ]] || args+=("--note=$INPUT_NOTE")
+        [[ -z "$INPUT_NOTE" ]] || args+=("--note=${INPUT_NOTE//[$'\r\n']/ }")
 
-        docker run --rm --init \
+        # Without `exec`, the signals sent when the job is cancelled do not reach the container.
+        exec docker run --rm --init \
           -v /var/run/docker.sock:/var/run/docker.sock \
-          -v "$settings_path:/app/config/settings.local.yml:ro" \
+          -e AWS_ACCOUNT_ID \
           -e AWS_ACCESS_KEY_ID \
           -e AWS_SECRET_ACCESS_KEY \
           -e AWS_SESSION_TOKEN \
@@ -67,8 +73,9 @@ runs:
           -e GENOVA_DEPLOY_USER \
           -e GENOVA_GITHUB_TOKEN \
           -e GENOVA_STANDALONE=true \
+          -e INPUT_SETTINGS \
           -e RAILS_ENV=production \
           -e SECRET_KEY_BASE_DUMMY=1 \
           -e THOR_SILENCE_DEPRECATION=true \
           genova-action \
-          bundle exec thor genova:deploy workflow "${args[@]}"
+          sh -c 'printf "%s\n" "$INPUT_SETTINGS" > config/settings.local.yml && exec bundle exec thor genova:deploy workflow "$@"' genova "${args[@]}"

@@ -27,16 +27,16 @@ module Genova
           end
 
           it 'should return docker build time' do
-            expect(docker_client.build_image(container_config, 'web')).to eq(0.0)
+            expect(docker_client.build_image(container_config, 'web', 'build-1')).to eq(0.0)
           end
 
           it 'should return valid command' do
             docker_client.no_cache = true
-            docker_client.build_image(container_config, 'web')
+            docker_client.build_image(container_config, 'web', 'build-1')
 
             expect(Genova::Command::Executor).to have_received(:call) do |command, _, _|
               pattern = 'docker build ' +
-                        '-t web:latest ' +
+                        '-t web:latest -t web:build-1 ' +
                         "-f #{Rails.root}/config/Dockerfile " +
                         '--label com.metaps.genova.build_key=\\w{8} ' +
                         "--no-cache #{Rails.root}/config"
@@ -46,7 +46,7 @@ module Genova
           end
 
           it 'passes the requested platform to Docker' do
-            docker_client.build_image(container_config, 'web', platform: 'linux/arm64')
+            docker_client.build_image(container_config, 'web', 'build-1', platform: 'linux/arm64')
 
             expect(Command::Executor).to have_received(:call).with(
               a_string_including(' --platform linux/arm64 '),
@@ -75,7 +75,7 @@ module Genova
               allow(cipher).to receive(:encrypt_format?).and_return(true, false)
               allow(cipher).to receive(:decrypt).and_return('foo', 'bar')
 
-              expect(docker_client.build_image(container_config, 'account_id.dkr.ecr.ap-northeast-1.amazonaws.com/web:latest')).to eq(0.0)
+              expect(docker_client.build_image(container_config, 'account_id.dkr.ecr.ap-northeast-1.amazonaws.com/web', 'build-1')).to eq(0.0)
             end
           end
 
@@ -98,11 +98,11 @@ module Genova
             end
 
             it 'should return valid command' do
-              docker_client.build_image(container_config, 'web')
+              docker_client.build_image(container_config, 'web', 'build-1')
 
               expect(Genova::Command::Executor).to have_received(:call) do |command, _, _|
                 pattern = 'docker build ' +
-                          '-t web:latest ' +
+                          '-t web:latest -t web:build-1 ' +
                           "-f #{Rails.root}/config/Dockerfile " +
                           '--label com.metaps.genova.build_key=\\w{8} ' +
                           "--build-arg FOO='SecretStringType' --build-arg BAR='PSParameterValue' --build-arg BAZ='PSParameterValue' " +

@@ -1,6 +1,5 @@
 module Genova
   module Github
-    # Authenticates Git over HTTPS with `GENOVA_GITHUB_TOKEN` instead of an SSH key.
     class TokenAuth
       BASE_URI = 'https://github.com/'.freeze
 

@@ -37,6 +37,13 @@ module Genova
         )
       end
 
+      it 'generates different IDs in the same second' do
+        now = Time.now
+        allow(Time).to receive(:now).and_return(now)
+
+        expect(DeployJob.generate_id).not_to eq(DeployJob.generate_id)
+      end
+
       it 'rejects an invalid job' do
         expect { DeployJob.create!(attributes.except(:cluster)) }.to raise_error(Mongoid::Errors::Validations)
         expect(DeployJob.new(attributes.except(:cluster)).save).to be(false)

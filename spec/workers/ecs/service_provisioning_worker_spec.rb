@@ -31,7 +31,7 @@ module Ecs
           ]
         )
 
-        allow(ecs).to receive(:list_tasks).and_return(task_arns: ['current_task_definition_arn'])
+        allow(ecs).to receive(:list_tasks).and_return([{ task_arns: ['current_task_definition_arn'] }])
         allow(ecs).to receive(:describe_tasks).and_return(
           {
             tasks: [

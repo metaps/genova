@@ -174,6 +174,7 @@ module Genova
       def push_image(containers_config, task_definition, tag, **build_options)
         count = 0
         @deploy_job.docker_build_time = 0
+        pushed_builds = {}
 
         containers_config.each do |container_config|
           container_definition = task_definition[:container_definitions].find { |container| container[:name] == container_config[:name] }
@@ -181,15 +182,29 @@ module Genova
 
           repository_name = container_definition[:image].match(%r{/([^:]+)})[1]
 
-          @deploy_job.docker_build_time += @docker_client.build_image(container_config, repository_name, **build_options)
-          @ecr_client.push_image(tag, repository_name, push_latest: !@deploy_job.skip_deploy?)
-
           count += 1
+
+          # Containers in the same repository share one tag, and an immutable tag can only be pushed once.
+          next if pushed_builds.key?(repository_name) && pushed_builds[repository_name] == container_config[:build]
+
+          @deploy_job.docker_build_time += @docker_client.build_image(container_config, repository_name, tag, **build_options)
+          @ecr_client.push_image(
+            tag,
+            repository_name,
+            push_latest: !@deploy_job.skip_deploy?,
+            require_latest: use_latest?(task_definition, repository_name)
+          )
+
+          pushed_builds[repository_name] = container_config[:build]
         end
 
         raise Exceptions::ValidationError, 'Push image is not found.' if count.zero?
 
         @deploy_job.save
+      end
+
+      def use_latest?(task_definition, repository_name)
+        task_definition[:container_definitions].any? { |container| container[:image].match?(%r{/#{Regexp.escape(repository_name)}(:latest)?\z}) }
       end
 
       def deploy_scheduled_tasks(tag, params); end

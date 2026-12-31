@@ -41,6 +41,7 @@ module Genova
             expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:latest')).ordered
             expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:build-123')).ordered
             expect(image).to have_received(:push).twice
+            expect(::Docker::Image).to have_received(:get).with('repository:build-123')
           end
 
           it 'tags and pushes only the build tag when push_latest is false' do
@@ -72,6 +73,12 @@ module Genova
             reject('build-123')
 
             expect { ecr_client.push_image('build-123', 'repository') }.to raise_error(Exceptions::ImagePushError, /build-123\] denied/)
+          end
+
+          it 'raises an error for the latest tag if the task definition uses it' do
+            reject('latest')
+
+            expect { ecr_client.push_image('build-123', 'repository', require_latest: true) }.to raise_error(Exceptions::ImagePushError, /latest\] denied/)
           end
 
           it 'only warns for the latest tag' do

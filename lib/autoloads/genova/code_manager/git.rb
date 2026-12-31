@@ -114,7 +114,7 @@ module Genova
       def release(tag, commit)
         git = client
         git.add_tag(tag, commit)
-        git.push('origin', @branch, tags: tag)
+        git.push('origin', "refs/tags/#{tag}")
       end
 
       def default_branch
