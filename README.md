@@ -101,6 +101,7 @@ jobs:
 * `settings` has the same format as `config/settings.local.yml`. Do not write secrets in it.
 * The runner must have the same CPU architecture as the ECS tasks, unless `platform` is specified in `config/deploy.yml` and the runner can build for it.
 * `github.token` can only read the repository that runs the workflow and public repositories. To deploy another private repository, or to use private submodules, pass a token that can read them to `github-token`.
+* `github.deployment_tag` requires `contents: write` in `permissions`, because the tag is pushed with `github-token`.
 * The lock is not shared with a genova server. Do not deploy the same service from both at the same time.
 
 ## More detailed documentation
