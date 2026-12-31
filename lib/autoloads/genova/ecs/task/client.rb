@@ -13,7 +13,7 @@ module Genova
         def register(path, task_overrides = {}, build_container_names: [], **params)
           raise IOError, "File does not exist. [#{path}]" unless File.file?(path)
 
-          yaml = YAML.unsafe_load(File.read(path))
+          yaml = YAML.safe_load(File.read(path), permitted_classes: [Symbol, Date, Time], aliases: true)
           task_definition = Oj.load(Oj.dump(yaml), symbol_keys: true)
           merge_task_parameters!(task_definition, task_overrides) if task_overrides.present?
 
