@@ -103,6 +103,7 @@ jobs:
 * The latest commit of the branch is deployed, which may be newer than the commit that triggered the workflow or was tested by the preceding jobs.
 * Specify a release tag or a commit SHA of genova instead of a branch, because the action can use the AWS role and the token. The trust policy of the role should also restrict `sub` to the branch or the environment that is allowed to deploy.
 * `queue: max` keeps all waiting deployments. Without it, a new request cancels the one that is waiting. GitHub Enterprise Server 3.20 and 3.21 do not support it.
+* The containers built by genova always use the image tag of the deployment, even if `latest` is specified in the task definition.
 * `async_wait` is ignored. Every service update is monitored until it completes.
 * The AWS session lasts one hour by default. If the deployment may take longer, set `role-duration-seconds` of `aws-actions/configure-aws-credentials` and the maximum session duration of the IAM role.
 * `settings` has the same format as `config/settings.local.yml`. Do not write secrets in it.
