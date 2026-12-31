@@ -13,6 +13,12 @@ Like the removed endpoint, both deploy the latest commit of the branch, not the 
 
 The removed endpoint received `github.secret_key` in a request header, and the webhook uses the same value to verify requests. Rotate it, update the webhook in GitHub, and delete the secret that was stored for the workflow.
 
+### Loading of `config/deploy.yml` and task definitions
+
+* The files can no longer create arbitrary Ruby objects with tags such as `!ruby/object`.
+* `context` and `dockerfile` must be inside the repository.
+* The values of `build` are passed to Docker as they are. Previously, they were interpreted by a shell, so remove any escaping that was added for the shell.
+
 ### Failure of a service deployment
 
 When a service update that is monitored synchronously fails or times out, the deployment now ends with an error. The CLI exits with status 1, and the remaining steps of a workflow or `auto_deploy` are not executed. Previously, the failure was only recorded and the next step was started.
