@@ -25,6 +25,18 @@ module Genova
             ['docker', 'login', a_string_matching(/\.dkr\.ecr\./), '-u', 'username', '--password-stdin'], anything, filtered_command: a_string_including('-u {FILTERED}'), stdin_data: 'password'
           )
         end
+
+        it 'only logs a warning if the login of the Docker CLI fails' do
+          allow(ecr).to receive(:get_authorization_token).and_return(authorization_data: [{ authorization_token: Base64.strict_encode64('username:password') }])
+          allow(::Docker).to receive(:authenticate!).and_return(true)
+          allow(Command::Executor).to receive(:call).and_return(1)
+
+          output = StringIO.new
+          client = Ecr::Client.new(::Logger.new(output))
+
+          expect { client.authenticate }.not_to raise_error
+          expect(output.string).to include('`docker login` failed')
+        end
       end
 
       describe 'push_image' do
