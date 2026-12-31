@@ -39,9 +39,6 @@ module Genova
       end
 
       def submit_cancel
-        params = @session_store.params
-        Genova::Deploy::Transaction.new(params[:repository]).cancel if params[:repository].present?
-
         show_message('Deployment was canceled.')
       end
 

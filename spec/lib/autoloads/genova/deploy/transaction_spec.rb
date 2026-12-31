@@ -8,6 +8,7 @@ module Genova
       before do
         stub_const('Genova::Deploy::Transaction::LOCK_WAIT_INTERVAL', 1)
         allow(Settings.github).to receive(:deploy_lock_timeout).and_return(1)
+        Genova::RedisPool.get.flushdb
       end
 
       describe '#begin' do
@@ -16,8 +17,7 @@ module Genova
         end
 
         it 'should handle transaction conflict' do
-          transaction = Genova::Deploy::Transaction.new('repository_name')
-          allow(transaction).to receive(:running?).and_return(true)
+          Genova::RedisPool.get.set("trans_#{Settings.github.account}:repository_name", 'other')
 
           expect { transaction.begin }.to raise_error(Genova::Exceptions::DeployLockError)
         end
