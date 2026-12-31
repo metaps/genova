@@ -2,6 +2,10 @@
 
 ## Upgrading from 5.7
 
+### Service parameters in `config/deploy.yml`
+
+`desired_count`, `force_new_deployment` and `health_check_grace_period_seconds` of a service are now sent to ECS. Previously, they were ignored. **If `desired_count` is defined for a service that uses auto scaling, or whose number of tasks was changed outside genova, remove it before upgrading.** Otherwise, every deployment resets the number of tasks to that value.
+
 ### GitHub Actions integration
 
 `POST /api/v2/github/actions/push` has been removed. If a GitHub Actions workflow calls this endpoint, directly or through `metaps/action-genova`, use one of the following instead.
