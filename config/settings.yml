@@ -22,8 +22,9 @@ docker:
   #   # memory:
   #
   #   # Specify `true` to store the build cache in the ECR repository of the image, with the tag `buildcache`.
-  #   # The containerd image store must be enabled in Docker.
-  #   # cache: false
+  #   # The default is `true` on a GitHub Actions runner and `false` on a genova server.
+  #   # The cache is not used unless the containerd image store is enabled in Docker.
+  #   # cache:
 
 github:
   # Repository account or organization.

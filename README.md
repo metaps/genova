@@ -111,7 +111,8 @@ jobs:
 * `async_wait` is ignored. Every service update is monitored until it completes.
 * The AWS session lasts one hour by default. If the deployment may take longer, set `role-duration-seconds` of `aws-actions/configure-aws-credentials` and the maximum session duration of the IAM role.
 * `settings` has the same format as `config/settings.local.yml`. Do not write secrets in it.
-* Runners do not keep the Docker build cache between jobs. To reuse the layers that have not changed, set `docker.build.cache: true` in `settings`. The cache is stored in the ECR repository of each image with the tag `buildcache`.
+* Runners do not keep the Docker build cache between jobs, so genova stores it in the ECR repository of each image with the tag `buildcache` and reuses the layers that have not changed. To disable it, set `docker.build.cache: false` in `settings`.
+  * It is not used if the containerd image store is disabled in Docker on the runner.
   * The IAM role also requires `ecr:GetDownloadUrlForLayer`.
   * If image tags are immutable, exclude `buildcache` from the immutability. Otherwise, the cache is never updated after the first build.
   * The cache includes the layers of intermediate stages. Values passed as build arguments may remain in it, so restrict who can pull from the repository.

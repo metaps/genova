@@ -2,6 +2,7 @@ module Genova
   module Docker
     class Client
       BUILD_KEY = 'com.metaps.genova.build_key'.freeze
+      CONTAINERD_DRIVER_TYPE = 'io.containerd.snapshotter.v1'.freeze
 
       attr_accessor :no_cache
 
@@ -42,6 +43,14 @@ module Genova
         @logger.info("Docker build time: #{build_time} seconds.")
 
         build_time
+      end
+
+      # The build fails if the cache is exported without the containerd image store.
+      def cache_supported?
+        return true if ::Docker.info['DriverStatus'].to_a.include?(['driver-type', CONTAINERD_DRIVER_TYPE])
+
+        @logger.warn('The build cache is not used because the containerd image store is not enabled in Docker.')
+        false
       end
 
       private

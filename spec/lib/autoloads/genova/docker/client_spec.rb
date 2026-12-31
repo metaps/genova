@@ -139,6 +139,20 @@ module Genova
         end
       end
 
+      describe 'cache_supported?' do
+        let(:docker_client) { Genova::Docker::Client.new(double(CodeManager::Git), ::Logger.new(nil)) }
+
+        it 'returns true if the containerd image store is enabled' do
+          allow(::Docker).to receive(:info).and_return('DriverStatus' => [['driver-type', 'io.containerd.snapshotter.v1']])
+          expect(docker_client.cache_supported?).to eq(true)
+        end
+
+        it 'returns false if the containerd image store is disabled' do
+          allow(::Docker).to receive(:info).and_return('DriverStatus' => [['Backing Filesystem', 'extfs']])
+          expect(docker_client.cache_supported?).to eq(false)
+        end
+      end
+
       describe 'build_image with real files' do
         let(:tmp) { File.realpath(Dir.mktmpdir) }
         let(:repos_path) { "#{tmp}/repository" }
