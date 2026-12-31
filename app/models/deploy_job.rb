@@ -1,7 +1,7 @@
 class DeployJob
   include Mongoid::Document
   include Mongoid::Timestamps
-  prepend Genova::Standalone::MemoryPersistence
+  include Genova::Standalone::MemoryPersistence
 
   extend Enumerize
 

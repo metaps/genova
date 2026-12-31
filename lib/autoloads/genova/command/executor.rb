@@ -53,10 +53,10 @@ module Genova
           Open3.popen3(*Array(command), pgroup: true) do |stdin, stdout, stderr, wait_thr|
             handle_io(stdin, stdout, stderr, logger, options[:stdin_data])
             exit_status = wait_thr.value
-          rescue SignalException
+          rescue SignalException => e
             # popen3 waits for the child to exit before the signal is passed on.
             terminate(wait_thr.pid)
-            raise
+            raise e
           end
 
           exit_status

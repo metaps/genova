@@ -3,6 +3,10 @@ module Ecs
     LOG_SEPARATOR = '-' * 96
     # Tasks stopped by a normal scale-in, unlike tasks that failed health checks.
     SCALE_IN_REASON = 'Scaling activity initiated by'.freeze
+    # DescribeTasks accepts up to 100 tasks.
+    MAX_DESCRIBE_TASKS = 100
+    # The logs of a job are stored in a single MongoDB document, which is limited to 16 MB.
+    MAX_STATUS_LOGS = 200
 
     include Sidekiq::Worker
     include Genova::Sidekiq::SlackAlert
@@ -115,8 +119,7 @@ module Ecs
             current_task_count += 1
           end
 
-          # The logs of a job are stored in a single MongoDB document, which is limited to 16 MB.
-          next if status_logs.size > 200
+          next if status_logs.size > MAX_STATUS_LOGS
 
           status_logs << "- Task ARN: #{task[:task_arn]}"
           status_logs << "  Task definition ARN: #{task[:task_definition_arn]} [#{task[:last_status]}]"
@@ -134,8 +137,7 @@ module Ecs
     end
 
     def describe_tasks(task_arns)
-      # DescribeTasks accepts up to 100 tasks.
-      task_arns.each_slice(100).flat_map do |arns|
+      task_arns.each_slice(MAX_DESCRIBE_TASKS).flat_map do |arns|
         @ecs_client.describe_tasks(cluster: @deploy_job.cluster, tasks: arns)[:tasks]
       end
     end
