@@ -54,6 +54,16 @@ module Genova
               Runner.call(steps, callback, mode: :slack, slack_timestamp: '123.001')
             end
 
+            it 'removes the stop button and does not start the next step when the deployment fails' do
+              callback = instance_double(SlackHook, start_step: nil, start_deploy: nil)
+              allow(chat).to receive(:ts).and_return('123.002')
+              allow(runner).to receive(:run).and_raise(Exceptions::DeployTimeoutError)
+
+              expect { Runner.call(steps * 2, callback, mode: :slack, slack_timestamp: '123.001') }.to raise_error(Exceptions::DeployTimeoutError)
+              expect(bot).to have_received(:delete_message).with('123.002').once
+              expect(callback).to have_received(:start_step).once
+            end
+
             it 'stores note in deploy job' do
               Runner.call(steps, StdoutHook.new, mode: DeployJob.mode.find_value(:manual).to_sym, note: 'note')
 

@@ -66,6 +66,7 @@ module Slack
 
           expect { subject.perform(id) }.to raise_error(Genova::Exceptions::ImageBuildError)
           expect(subject).to have_received(:send_error).once
+          expect(bot).to have_received(:delete_message).once
         end
       end
     end
