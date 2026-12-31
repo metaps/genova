@@ -1,0 +1,73 @@
+name: genova deploy
+description: Deploy to Amazon ECS on a GitHub Actions runner, without a genova server.
+
+inputs:
+  workflow:
+    description: Name of the workflow to run. It must be defined in `settings`.
+    required: true
+  settings:
+    description: genova settings in YAML, in the same format as `config/settings.local.yml`.
+    required: true
+  branch:
+    description: Branch to deploy in all steps. If empty, the branch defined in each step is used.
+    default: ''
+  note:
+    description: Note to attach to the deployment.
+    default: ''
+  github-token:
+    description: Token used to clone the repository.
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Build genova
+      id: build
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        # Jobs on the same Docker daemon may build different versions, so the image is not referred to by name.
+        docker build --iidfile "$RUNNER_TEMP/genova-image-id" -f "$ACTION_PATH/docker/base/Dockerfile" "$ACTION_PATH"
+        echo "image=$(cat "$RUNNER_TEMP/genova-image-id")" >> "$GITHUB_OUTPUT"
+
+    - name: Deploy
+      shell: bash
+      env:
+        GENOVA_DEPLOY_USER: ${{ github.actor }}
+        GENOVA_GITHUB_TOKEN: ${{ inputs.github-token }}
+        GENOVA_IMAGE: ${{ steps.build.outputs.image }}
+        INPUT_BRANCH: ${{ inputs.branch }}
+        INPUT_NOTE: ${{ inputs.note }}
+        INPUT_SETTINGS: ${{ inputs.settings }}
+        INPUT_WORKFLOW: ${{ inputs.workflow }}
+      run: |
+        if [[ -z "$GENOVA_GITHUB_TOKEN" ]]; then
+          echo '::error::github-token is empty.'
+          exit 1
+        fi
+
+        args=("--name=$INPUT_WORKFLOW")
+        [[ -z "$INPUT_BRANCH" ]] || args+=("--branch=$INPUT_BRANCH")
+        [[ -z "$INPUT_NOTE" ]] || args+=("--note=${INPUT_NOTE//[$'\r\n']/ }")
+
+        # Without `exec`, the signals sent when the job is cancelled do not reach the container.
+        exec docker run --rm --init \
+          -v /var/run/docker.sock:/var/run/docker.sock \
+          -e AWS_ACCOUNT_ID \
+          -e AWS_ACCESS_KEY_ID \
+          -e AWS_SECRET_ACCESS_KEY \
+          -e AWS_SESSION_TOKEN \
+          -e AWS_REGION \
+          -e DOCKER_REGISTRY_URL \
+          -e DOCKER_REGISTRY_USER \
+          -e DOCKER_REGISTRY_PASSWORD \
+          -e GENOVA_DEPLOY_USER \
+          -e GENOVA_GITHUB_TOKEN \
+          -e GENOVA_STANDALONE=true \
+          -e INPUT_SETTINGS \
+          -e RAILS_ENV=production \
+          -e SECRET_KEY_BASE_DUMMY=1 \
+          -e THOR_SILENCE_DEPRECATION=true \
+          "$GENOVA_IMAGE" \
+          sh -c 'printf "%s\n" "$INPUT_SETTINGS" > config/settings.local.yml && exec bundle exec thor genova:deploy workflow "$@"' genova "${args[@]}"

@@ -13,7 +13,7 @@ module Genova
         @cipher = Genova::Utils::Cipher.new(logger)
       end
 
-      def build_image(container_config, repository_name, platform: nil)
+      def build_image(container_config, repository_name, tag, platform: nil)
         @logger.info('Building image...')
         build = parse_docker_build(container_config[:build])
 
@@ -25,7 +25,7 @@ module Genova
 
         @logger.info("Detect docker build path [#{docker_base_path}]")
 
-        base_command = build_base_command(repository_name, docker_file_path, platform:)
+        base_command = build_base_command(repository_name, tag, docker_file_path, platform:)
 
         command = "#{base_command}#{build[:build_args_string]} #{docker_base_path}"
         filtered_command = "#{base_command}#{build[:build_args_filtered_string]} #{docker_base_path}"
@@ -45,9 +45,9 @@ module Genova
 
       private
 
-      def build_base_command(repository_name, docker_file_path, platform:)
+      def build_base_command(repository_name, tag, docker_file_path, platform:)
         options = {
-          '-t': "#{repository_name}:latest",
+          '-t': "#{repository_name}:latest -t #{repository_name}:#{tag}",
           '-f': docker_file_path,
           '--label': "#{BUILD_KEY}=#{SecureRandom.alphanumeric(8)}"
         }

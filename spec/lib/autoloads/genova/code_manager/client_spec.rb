@@ -142,7 +142,7 @@ module Genova
           allow(git).to receive(:push)
 
           expect { code_manager.release('tag', 'commit') }.to_not raise_error
-          expect(git).to have_received(:push).once
+          expect(git).to have_received(:push).with('origin', 'refs/tags/tag').once
         end
       end
 

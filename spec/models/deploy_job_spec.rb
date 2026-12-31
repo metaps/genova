@@ -36,6 +36,36 @@ RSpec.describe DeployJob, type: :model do
     end
   end
 
+  describe '#finished' do
+    let(:code_manager) { instance_double(Genova::CodeManager::Git) }
+    let(:job) do
+      described_class.create!(id: 'tagged', mode: :manual, type: :service, account: 'metaps', repository: 'repository',
+                              cluster: 'cluster', branch: 'main', commit_id: 'commit', status: :success)
+    end
+
+    before do
+      described_class.collection.drop
+      allow($stdout).to receive(:write)
+      allow(Settings.github).to receive(:deployment_tag).and_return(true)
+      allow(Genova::CodeManager::Git).to receive(:new).and_return(code_manager)
+    end
+
+    it 'records the pushed tag' do
+      expect(code_manager).to receive(:release).with('build-tagged', 'commit')
+
+      job.finished
+
+      expect(job.reload.deployment_tag).to eq('build-tagged')
+    end
+
+    it 'does not fail when the tag cannot be pushed' do
+      allow(code_manager).to receive(:release).and_raise(Git::Error, 'rejected')
+
+      expect { job.finished }.not_to raise_error
+      expect(job.reload).to have_attributes(status: 'success', deployment_tag: nil)
+    end
+  end
+
   describe '#executor_name' do
     it 'shows the CLI login user' do
       expect(DeployJob.new(mode: :manual, linux_user_name: 'alice').executor_name).to eq('alice')
