@@ -57,6 +57,21 @@ RSpec.describe GenovaCli::Deploy do
     described_class.start(['workflow', '--name', 'workflow', '--branch', 'feature/foo'])
   end
 
+  it 'passes the tag option to the workflow runner' do
+    expect(Genova::Deploy::Workflow::Runner).to receive(:call).with(
+      'workflow', instance_of(Genova::Deploy::Step::StdoutHook), hash_including(tag: 'v1')
+    )
+
+    described_class.start(['workflow', '--name', 'workflow', '--tag', 'v1'])
+  end
+
+  it 'does not run the workflow if it is not confirmed' do
+    allow(HighLine).to receive(:new).and_return(instance_double(HighLine, agree: false))
+    expect(Genova::Deploy::Workflow::Runner).not_to receive(:call)
+
+    described_class.start(['workflow', '--name', 'workflow', '--interactive'])
+  end
+
   %w[--override-container --override-command].each do |option|
     it "rejects #{option} with --skip-deploy before creating a job" do
       expect(DeployJob).not_to receive(:new)
