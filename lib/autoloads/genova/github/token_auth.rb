@@ -15,7 +15,8 @@ module Genova
           credential = Base64.strict_encode64("x-access-token:#{ENV.fetch('GENOVA_GITHUB_TOKEN')}")
           configs = [
             ["http.#{BASE_URI}.extraheader", "AUTHORIZATION: basic #{credential}"],
-            ["url.#{BASE_URI}.insteadOf", 'git@github.com:']
+            ["url.#{BASE_URI}.insteadOf", 'git@github.com:'],
+            ["url.#{BASE_URI}.insteadOf", 'ssh://git@github.com/']
           ]
 
           ENV['GIT_CONFIG_COUNT'] = configs.size.to_s
