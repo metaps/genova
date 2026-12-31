@@ -14,10 +14,6 @@ module Genova
       context 'when a token is specified' do
         before { ENV['GENOVA_GITHUB_TOKEN'] = 'token' }
 
-        it 'clones over HTTPS without including the token in the URI' do
-          expect(Client.new('repository').build_clone_uri).to eq('https://github.com/metaps/repository.git')
-        end
-
         it 'does not require an SSH key' do
           ENV.delete('SSH_PRIVATE_KEY')
 
@@ -41,14 +37,6 @@ module Genova
             rewritten, = Open3.capture2('git', 'ls-remote', '--get-url', url)
             expect(rewritten.strip).to eq('https://github.com/metaps/repository.git')
           end
-        end
-      end
-
-      context 'when a token is not specified' do
-        before { ENV.delete('GENOVA_GITHUB_TOKEN') }
-
-        it 'clones over SSH' do
-          expect(Client.new('repository').build_clone_uri).to eq('git@github.com:metaps/repository.git')
         end
       end
     end

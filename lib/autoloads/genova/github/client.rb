@@ -7,8 +7,6 @@ module Genova
       end
 
       def build_clone_uri
-        return "#{build_repository_uri}.git" if TokenAuth.enabled?
-
         "git@github.com:#{@account}/#{@repository}.git"
       end
 

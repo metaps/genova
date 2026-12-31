@@ -20,6 +20,13 @@ module Genova
             channel: Settings.slack.channel_id,
             ts:
           )
+        rescue ::Faraday::Error => e
+          @logger.warn("Failed to delete the Slack message. #{e.message}")
+        end
+
+        # The button of a cancelled deployment has been replaced with the result of the request.
+        def delete_stop_button(ts, deploy_job)
+          delete_message(ts) unless deploy_job.status == DeployJob.status.find_value(:cancel)
         end
 
         def ask_history(params)

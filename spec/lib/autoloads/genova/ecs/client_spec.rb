@@ -79,8 +79,8 @@ module Genova
                 { cpu: '512', runtime_platform: { cpu_architecture: architecture, operating_system_family: 'LINUX' } },
                 tag: deploy_job.label
               )
-              expect(docker_client).to have_received(:build_image).with(containers[0], 'web', platform: platform)
-              expect(docker_client).to have_received(:build_image).with(containers[1], 'app', platform: platform)
+              expect(docker_client).to have_received(:build_image).with(containers[0], 'web', deploy_job.label, platform: platform)
+              expect(docker_client).to have_received(:build_image).with(containers[1], 'app', deploy_job.label, platform: platform)
             end
           end
 
@@ -93,8 +93,8 @@ module Genova
             client.public_send(deploy_method)
 
             expect(task_client).to have_received(:register).with('task_definition_path', task_overrides, tag: deploy_job.label)
-            expect(docker_client).to have_received(:build_image).with(containers[0], 'web')
-            expect(docker_client).to have_received(:build_image).with(containers[1], 'app')
+            expect(docker_client).to have_received(:build_image).with(containers[0], 'web', deploy_job.label)
+            expect(docker_client).to have_received(:build_image).with(containers[1], 'app', deploy_job.label)
           end
         end
 
@@ -120,7 +120,7 @@ module Genova
             allow(Ecs::Deployer::RunTask::Client).to receive(:new).and_return(run_task_client)
 
             expect { client.deploy_run_task }.to_not raise_error
-            expect(ecr_client).to have_received(:push_image).with(deploy_job.label, 'xxx', push_latest: true)
+            expect(ecr_client).to have_received(:push_image).with(deploy_job.label, 'xxx', push_latest: true, require_latest: true)
           end
 
           it 'resolves environment_from_files in container_overrides' do
@@ -247,6 +247,39 @@ module Genova
             allow(Ecs::Deployer::Service::Client).to receive(:new).and_return(service_client)
 
             expect { client.deploy_service }.to_not raise_error
+          end
+
+          context 'when two containers use the same ECR repository' do
+            before do
+              allow(task_definition).to receive(:[]).with(:container_definitions).and_return(
+                [{ name: 'web', image: 'example.com/app:latest' }, { name: 'worker', image: 'example.com/app:latest' }]
+              )
+              allow(service_client).to receive(:exist?).and_return(true)
+              allow(service_client).to receive(:update)
+              allow(Ecs::Deployer::Service::Client).to receive(:new).and_return(service_client)
+            end
+
+            it 'builds and pushes the image once if the builds are the same' do
+              allow(deploy_config).to receive(:find_service).and_return(
+                containers: [{ name: 'web', build: { context: '..' } }, { name: 'worker', build: { context: '..' } }]
+              )
+
+              client.deploy_service
+
+              expect(docker_client).to have_received(:build_image).once
+              expect(ecr_client).to have_received(:push_image).with(deploy_job.label, 'app', push_latest: true, require_latest: true).once
+            end
+
+            it 'builds and pushes every image if the builds are different' do
+              allow(deploy_config).to receive(:find_service).and_return(
+                containers: [{ name: 'web', build: '.' }, { name: 'worker', build: { context: '..' } }]
+              )
+
+              client.deploy_service
+
+              expect(docker_client).to have_received(:build_image).twice
+              expect(ecr_client).to have_received(:push_image).twice
+            end
           end
 
           it 'resolves environment_from_files in container_overrides and applies them to task_overrides' do

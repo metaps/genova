@@ -27,7 +27,7 @@ genova has the following features.
 
 ## How Deployment Works
 
-genova requires you to build and run a server in your local environment or in an AWS environment.
+genova runs on a server that you build in your local environment or in an AWS environment, or [on a GitHub Actions runner](#deploy-from-github-actions) without a server.
 When a deployment is requested, the following steps will be taken to deploy the application.
 
 1. Acquire the repository to be deployed.
@@ -66,6 +66,7 @@ on:
 
 concurrency:
   group: deploy
+  queue: max
 
 jobs:
   deploy:
@@ -79,7 +80,7 @@ jobs:
           role-to-assume: arn:aws:iam::123456789012:role/GenovaDeployRole
           aws-region: ap-northeast-1
 
-      - uses: metaps/genova@develop
+      - uses: metaps/genova@<release tag or commit SHA>
         with:
           workflow: ${{ inputs.workflow }}
           branch: ${{ inputs.branch }}
@@ -98,6 +99,12 @@ jobs:
                       - web
 ```
 
+* The IAM role requires the permissions listed in [IAM policies required for deployment](https://github.com/metaps/genova/wiki/IAM-policies-required-for-deployment) and `ecr:BatchGetImage`, which recent versions of Docker need to push images.
+* The latest commit of the branch is deployed, which may be newer than the commit that triggered the workflow or was tested by the preceding jobs.
+* Specify a release tag or a commit SHA of genova instead of a branch, because the action can use the AWS role and the token. The trust policy of the role should also restrict `sub` to the branch or the environment that is allowed to deploy.
+* `queue: max` keeps all waiting deployments. Without it, a new request cancels the one that is waiting. GitHub Enterprise Server 3.20 and 3.21 do not support it.
+* `async_wait` is ignored. Every service update is monitored until it completes.
+* The AWS session lasts one hour by default. If the deployment may take longer, set `role-duration-seconds` of `aws-actions/configure-aws-credentials` and the maximum session duration of the IAM role.
 * `settings` has the same format as `config/settings.local.yml`. Do not write secrets in it.
 * The runner must have the same CPU architecture as the ECS tasks, unless `platform` is specified in `config/deploy.yml` and the runner can build for it.
 * `github.token` can only read the repository that runs the workflow and public repositories. To deploy another private repository, or to use private submodules, pass a token that can read them to `github-token`.

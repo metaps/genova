@@ -43,7 +43,7 @@ module Slack
       begin
         Genova::Deploy::Runner.new(deploy_job).run
       ensure
-        bot.delete_message(canceller)
+        bot.delete_stop_button(canceller, deploy_job)
       end
 
       deploy_job.reload

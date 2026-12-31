@@ -35,7 +35,7 @@ module Slack
         allow(client).to receive(:ts)
         allow(bot).to receive(:show_stop_button).and_return(client)
         allow(bot).to receive(:complete_deploy)
-        allow(bot).to receive(:delete_message)
+        allow(bot).to receive(:delete_stop_button)
         allow(Genova::Slack::Interactive::Bot).to receive(:new).and_return(bot)
       end
 
@@ -66,7 +66,7 @@ module Slack
 
           expect { subject.perform(id) }.to raise_error(Genova::Exceptions::ImageBuildError)
           expect(subject).to have_received(:send_error).once
-          expect(bot).to have_received(:delete_message).once
+          expect(bot).to have_received(:delete_stop_button).once
         end
       end
     end

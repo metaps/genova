@@ -51,7 +51,9 @@ class DeployJob
   before_validation :truncate_note
 
   def self.generate_id
-    Time.now.utc.strftime('%Y%m%d-%H%M%S')
+    id = Time.now.utc.strftime('%Y%m%d-%H%M%S')
+    # Parallel jobs on separate runners have no shared index that rejects a duplicate ID.
+    Genova::Standalone.enabled? ? "#{id}-#{SecureRandom.hex(4)}" : id
   end
 
   def self.note_required?
@@ -191,9 +193,6 @@ class DeployJob
 
     logger.info("Push tags to Git. [#{label}]")
 
-    self.deployment_tag = label
-    save
-
     code_manager = Genova::CodeManager::Git.new(
       repository,
       branch:,
@@ -201,9 +200,15 @@ class DeployJob
       alias: self.alias,
       logger:
     )
-    code_manager.release(deployment_tag, commit_id)
+    code_manager.release(label, commit_id)
+
+    self.deployment_tag = label
+    save
 
     logger.info('Deployment is complete.')
+  rescue ::Git::Error => e
+    # ECS has already been updated, so the deployment is not treated as a failure.
+    logger.error("Failed to push the deployment tag. [#{label}] #{e.message}")
   end
 
   private
