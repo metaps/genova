@@ -23,7 +23,7 @@ module Genova
         "#{@base_path}/#{repository_name}:#{IMAGE_TAG_BUILD_CACHE}"
       end
 
-      def push_image(image_tag, repository_name, push_latest: true, require_latest: false)
+      def prepare_repository(repository_name)
         next_token = nil
         has_repository = false
 
@@ -42,10 +42,11 @@ module Genova
         unless has_repository
           raise Exceptions::ValidationError, "Repository does not exist. [#{repository_name}]" unless Settings.ecr.create_repository
 
-          @ecr.create_repository(repository_name:) unless has_repository
-
+          @ecr.create_repository(repository_name:)
         end
+      end
 
+      def push_image(image_tag, repository_name, push_latest: true, require_latest: false)
         repository = "#{@base_path}/#{repository_name}"
         tags = push_latest ? [IMAGE_TAG_LATEST, image_tag] : [image_tag]
         # `latest` may already refer to the image of another deployment on the same Docker daemon.

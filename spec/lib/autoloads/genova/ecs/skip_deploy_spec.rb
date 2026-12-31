@@ -23,7 +23,7 @@ RSpec.describe 'Deployment skipped after building and pushing images' do
       let(:task_definition_arn) { 'arn:aws:ecs:ap-northeast-1:123456789012:task-definition/api:42' }
       let(:code_manager) { double('code_manager', update: 'commit-id', update_submodule: nil, deploy_config: deploy_config, base_path: '/repo', task_definition_config_path: task_template.path) }
       let(:docker_client) { double('docker_client', build_image: 1.5) }
-      let(:ecr_client) { double('ecr_client', authenticate: nil, push_image: nil) }
+      let(:ecr_client) { double('ecr_client', authenticate: nil, prepare_repository: nil, push_image: nil) }
       let(:ecs_client) { Aws::ECS::Client.new(stub_responses: true) }
       let(:runner) { Genova::Deploy::Runner.new(job) }
 
@@ -72,6 +72,7 @@ RSpec.describe 'Deployment skipped after building and pushing images' do
             { name: 'proxy', image: 'nginx:1.28' }
           ]
         )).ordered.and_call_original
+        expect(ecr_client).to receive(:prepare_repository).with('app/api').ordered
         expect(docker_client).to receive(:build_image).with(config[:containers][0], 'app/api', job.label).ordered.and_return(1.5)
         expect(ecr_client).to receive(:push_image).with(job.label, 'app/api', push_latest: false, require_latest: false).ordered
         expect(job).not_to receive(:update_status_deploying)

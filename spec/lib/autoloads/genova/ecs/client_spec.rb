@@ -50,6 +50,7 @@ module Genova
           allow(Ecs::Task::Client).to receive(:new).and_return(task_client)
 
           allow(ecr_client).to receive(:authenticate)
+          allow(ecr_client).to receive(:prepare_repository)
           allow(ecr_client).to receive(:push_image)
           allow(Ecr::Client).to receive(:new).and_return(ecr_client)
         end
