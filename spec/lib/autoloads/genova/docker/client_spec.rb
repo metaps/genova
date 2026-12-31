@@ -124,6 +124,44 @@ module Genova
           end
         end
       end
+
+      describe 'build_image with real files' do
+        let(:tmp) { File.realpath(Dir.mktmpdir) }
+        let(:repos_path) { "#{tmp}/repository" }
+        let(:docker_client) do
+          Genova::Docker::Client.new(instance_double(CodeManager::Git, base_path: repos_path, repos_path:), ::Logger.new(nil))
+        end
+
+        before do
+          FileUtils.mkdir_p(["#{repos_path}/config", "#{repos_path}/app", "#{tmp}/outside"])
+          FileUtils.touch(["#{repos_path}/app/Dockerfile", "#{tmp}/outside/Dockerfile"])
+          allow(Command::Executor).to receive(:call).and_return(0)
+        end
+
+        after { FileUtils.rm_rf(tmp) }
+
+        it 'builds with a symbolic link that stays in the repository' do
+          File.symlink("#{repos_path}/app", "#{repos_path}/link")
+
+          expect { docker_client.build_image({ name: 'web', build: '../link' }, 'web', 'build-1') }.not_to raise_error
+        end
+
+        it 'rejects a context that is a symbolic link to the outside' do
+          File.symlink("#{tmp}/outside", "#{repos_path}/link")
+
+          expect { docker_client.build_image({ name: 'web', build: '../link' }, 'web', 'build-1') }
+            .to raise_error(Exceptions::ValidationError, /outside the repository/)
+          expect(Command::Executor).not_to have_received(:call)
+        end
+
+        it 'rejects a Dockerfile that is a symbolic link to the outside' do
+          File.symlink("#{tmp}/outside/Dockerfile", "#{repos_path}/app/Dockerfile.link")
+
+          expect { docker_client.build_image({ name: 'web', build: { context: '../app', dockerfile: 'Dockerfile.link' } }, 'web', 'build-1') }
+            .to raise_error(Exceptions::ValidationError, /outside the repository/)
+          expect(Command::Executor).not_to have_received(:call)
+        end
+      end
     end
   end
 end
