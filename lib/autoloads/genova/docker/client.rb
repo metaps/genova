@@ -1,5 +1,3 @@
-require 'shellwords'
-
 module Genova
   module Docker
     class Client
@@ -19,16 +17,19 @@ module Genova
 
         config_base_path = Pathname(@code_manager.base_path).join('config').to_s
         docker_base_path = File.expand_path(build[:context], config_base_path)
-        docker_file_path = Pathname(docker_base_path).join(build[:docker_filename]).to_s
+        docker_file_path = Pathname(docker_base_path).join(build[:docker_filename]).cleanpath.to_s
 
         raise Exceptions::ValidationError, "#{build[:docker_filename]} does not exist. [#{docker_file_path}]" unless File.file?(docker_file_path)
+
+        validate_path!(docker_base_path)
+        validate_path!(docker_file_path)
 
         @logger.info("Detect docker build path [#{docker_base_path}]")
 
         base_command = build_base_command(repository_name, tag, docker_file_path, platform:)
 
-        command = "#{base_command}#{build[:build_args_string]} #{docker_base_path}"
-        filtered_command = "#{base_command}#{build[:build_args_filtered_string]} #{docker_base_path}"
+        command = [*base_command, *build[:build_args], docker_base_path]
+        filtered_command = [*base_command, *build[:build_args_filtered], docker_base_path].join(' ')
 
         start_time = Time.now
         exit_code = Genova::Command::Executor.call(command, @logger, filtered_command:)
@@ -45,23 +46,35 @@ module Genova
 
       private
 
-      def build_base_command(repository_name, tag, docker_file_path, platform:)
-        options = {
-          '-t': "#{repository_name}:latest -t #{repository_name}:#{tag}",
-          '-f': docker_file_path,
-          '--label': "#{BUILD_KEY}=#{SecureRandom.alphanumeric(8)}"
-        }
-        options['-m'] = Settings.docker.build.memory if Settings.dig('docker', 'build', 'memory').present?
-        options['--no-cache'] = nil if @no_cache
-        options['--platform'] = Shellwords.escape(platform) if platform
+      # Prevents a repository from sending files of genova to the build.
+      def validate_path!(path)
+        root = File.realpath(@code_manager.repos_path)
+        real_path = File.realpath(path)
+        return if real_path == root || real_path.start_with?("#{root}/")
 
-        "docker build #{options.map { |key, value| "#{key}#{value.present? ? " #{value}" : ''}" }.join(' ')}"
+        raise Exceptions::ValidationError, "Path is outside the repository. [#{path}]"
+      end
+
+      # The values come from the repository to be deployed, so the command must not be passed to a shell.
+      def build_base_command(repository_name, tag, docker_file_path, platform:)
+        command = [
+          'docker', 'build',
+          '-t', "#{repository_name}:latest",
+          '-t', "#{repository_name}:#{tag}",
+          '-f', docker_file_path,
+          '--label', "#{BUILD_KEY}=#{SecureRandom.alphanumeric(8)}"
+        ]
+        command.push('-m', Settings.docker.build.memory.to_s) if Settings.dig('docker', 'build', 'memory').present?
+        command.push('--no-cache') if @no_cache
+        command.push('--platform', platform) if platform
+
+        command
       end
 
       def parse_build_string(context)
         {
-          build_args_string: '',
-          build_args_filtered_string: '',
+          build_args: [],
+          build_args_filtered: [],
           context: context || '.',
           docker_filename: 'Dockerfile'
         }
@@ -69,29 +82,29 @@ module Genova
 
       def parse_build_hash(build)
         result = {
-          build_args_string: '',
-          build_args_filtered_string: '',
+          build_args: [],
+          build_args_filtered: [],
           context: build[:context] || '.',
           docker_filename: build[:dockerfile] || 'Dockerfile'
         }
 
         if build[:target].present?
-          target_option = " --target #{build[:target]}"
+          target_option = ['--target', build[:target].to_s]
 
-          result[:build_args_string] += target_option
-          result[:build_args_filtered_string] += target_option
+          result[:build_args] += target_option
+          result[:build_args_filtered] += target_option
         end
 
         if build[:args].is_a?(Hash)
           build[:args].each do |key, value|
             if @cipher.encrypt_format?(value)
-              result[:build_args_string] += " --build-arg #{key}='#{@cipher.decrypt(value)}'"
-              result[:build_args_filtered_string] += " --build-arg #{key}='{FILTERD}'"
+              result[:build_args] += ['--build-arg', "#{key}=#{@cipher.decrypt(value)}"]
+              result[:build_args_filtered] += ['--build-arg', "#{key}={FILTERD}"]
             else
-              arg = " --build-arg #{key}='#{value}'"
+              arg = ['--build-arg', "#{key}=#{value}"]
 
-              result[:build_args_string] += arg
-              result[:build_args_filtered_string] += arg
+              result[:build_args] += arg
+              result[:build_args_filtered] += arg
             end
           end
         end
@@ -100,8 +113,8 @@ module Genova
           build[:secret_args].each do |key, value|
             raw_value = Genova::Utils::SecretFetcher.call(value)
 
-            result[:build_args_string] += " --build-arg #{key}='#{raw_value}'"
-            result[:build_args_filtered_string] += " --build-arg #{key}='{FILTERD}'"
+            result[:build_args] += ['--build-arg', "#{key}=#{raw_value}"]
+            result[:build_args_filtered] += ['--build-arg', "#{key}={FILTERD}"]
           end
         end
 

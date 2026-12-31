@@ -141,7 +141,7 @@ module Genova
         path = Pathname(@repository_config[:base_path]).join(path).cleanpath.to_s if @repository_config.present? && @repository_config[:base_path].present?
         config = File.read("#{repos_path}/#{path}")
 
-        YAML.unsafe_load(config).deep_symbolize_keys
+        YAML.safe_load(config, permitted_classes: [Symbol, Date, Time], aliases: true).deep_symbolize_keys
       end
 
       def clone
