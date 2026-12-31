@@ -28,6 +28,8 @@ module Genova
 
     class ImageBuildError < Error; end
 
+    class ImagePushError < Error; end
+
     class SlackEventsAPIError < Error; end
 
     class SlackWebAPIError < Error; end

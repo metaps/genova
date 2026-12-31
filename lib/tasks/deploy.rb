@@ -139,6 +139,7 @@ module GenovaCli
         ::Genova::Deploy::Step::StdoutHook.new,
         mode: DeployJob.mode.find_value(:manual),
         linux_user_name: executor,
+        branch: options[:branch],
         force: options[:force],
         skip_deploy: options[:skip_deploy],
         no_cache: options.key?(:'no-cache'),

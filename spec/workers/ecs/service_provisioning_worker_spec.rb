@@ -62,6 +62,22 @@ module Ecs
       it 'should no retry' do
         is_expected.to be_retryable(false)
       end
+
+      context 'when the monitoring fails' do
+        before do
+          allow($stdout).to receive(:write)
+          allow(ecs).to receive(:list_tasks).and_raise(Genova::Exceptions::TaskStoppedError, 'stopped')
+        end
+
+        it 'records the failure when it runs as a job' do
+          expect { described_class.new.perform(deploy_job.id) }.not_to raise_error
+          expect(deploy_job.reload.status).to eq('failure')
+        end
+
+        it 'raises the error when it is called synchronously' do
+          expect { described_class.new.monitor(deploy_job) }.to raise_error(Genova::Exceptions::TaskStoppedError)
+        end
+      end
     end
   end
 end
