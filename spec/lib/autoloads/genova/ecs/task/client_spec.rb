@@ -39,6 +39,14 @@ module Genova
 
             expect(task_client.register('task.yml', nil, tag: 'build-123')).to eq(task_definition)
           end
+
+          it 'does not create arbitrary objects' do
+            allow(File).to receive(:file?).and_return(true)
+            allow(File).to receive(:read).and_return('family: !ruby/object:OpenStruct {}')
+            expect(ecs_client).not_to receive(:register_task_definition)
+
+            expect { task_client.register('task.yml', nil, tag: 'build-123') }.to raise_error(Psych::DisallowedClass)
+          end
         end
 
         describe 'merge_task_parameters!' do
