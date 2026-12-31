@@ -4,6 +4,7 @@ module Genova
   module Deploy
     describe Transaction do
       let(:transaction) { Genova::Deploy::Transaction.new('repository_name') }
+      let(:lock_key) { "trans_#{Settings.github.account}:repository_name" }
 
       before do
         stub_const('Genova::Deploy::Transaction::LOCK_WAIT_INTERVAL', 1)
@@ -11,13 +12,15 @@ module Genova
         Genova::RedisPool.get.flushdb
       end
 
+      after { Genova::RedisPool.get.del(lock_key) }
+
       describe '#begin' do
         it 'should start a transaction' do
           expect(transaction.begin).to be_truthy
         end
 
         it 'should handle transaction conflict' do
-          Genova::RedisPool.get.set("trans_#{Settings.github.account}:repository_name", 'other')
+          Genova::RedisPool.get.set(lock_key, 'other')
 
           expect { transaction.begin }.to raise_error(Genova::Exceptions::DeployLockError)
         end
@@ -35,18 +38,33 @@ module Genova
       end
 
       describe '#commit' do
-        it 'should complete the transaction' do
-          allow(Genova::RedisPool.get).to receive(:del)
+        it 'releases its own lock' do
+          transaction.begin
+          transaction.commit
+
+          expect(transaction.running?).to be_falsey
+        end
+
+        it 'keeps a lock that another deployment acquired after its own lock expired' do
+          transaction.begin
+          Genova::RedisPool.get.del(lock_key)
+          other = Genova::Deploy::Transaction.new('repository_name')
+          other.begin
 
           transaction.commit
-          expect(Genova::RedisPool.get.get("trans_#{Settings.github.account}")).to be_nil
+          expect(other.running?).to be_truthy
+
+          other.commit
+          expect(other.running?).to be_falsey
         end
       end
 
       describe '#cancel' do
-        it 'should cancel the transaction' do
-          transaction.commit
-          expect(Genova::RedisPool.get.get("trans_#{Settings.github.account}")).to be_nil
+        it 'releases the lock of another deployment' do
+          Genova::Deploy::Transaction.new('repository_name').begin
+          transaction.cancel
+
+          expect(transaction.running?).to be_falsey
         end
       end
     end

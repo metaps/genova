@@ -16,6 +16,8 @@ module Genova
         allow(Settings.github).to receive(:deploy_lock_timeout).and_return(1)
       end
 
+      after { Genova::RedisPool.get.flushdb }
+
       it 'keeps the lock of another deployment when it gives up waiting' do
         expect { Runner.new(job).run }.to raise_error(SystemExit)
         expect(job.reload.status).to eq('failure')
