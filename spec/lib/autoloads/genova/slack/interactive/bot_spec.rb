@@ -303,6 +303,20 @@ module Genova
 
             expect { bot.complete_deploy(deploy_job:) }.not_to raise_error
           end
+
+          {
+            'deploying' => 'Service update has started. An error will be reported here if it fails.',
+            'success' => 'Deployment is complete.'
+          }.each do |status, message|
+            it "shows only the message for the #{status} status" do
+              posted = nil
+              allow(client).to receive(:chat_postMessage) { |data| posted = data.to_json }
+
+              bot.complete_deploy(deploy_job: DeployJob.new(mode: :auto, status:, repository: 'repository', task_definition_arn: 'arn'))
+
+              expect(posted.scan(/Service update has started[^"]*|Deployment is complete\./)).to eq([message])
+            end
+          end
         end
 
         describe 'complete_steps' do
