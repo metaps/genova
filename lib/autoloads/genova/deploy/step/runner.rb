@@ -45,12 +45,9 @@ module Genova
                   canceller = bot.show_stop_button(deploy_job.id).ts
                 end
 
-                begin
-                  Deploy::Runner.new(deploy_job, force: options[:force], async_wait: step[:async_wait], no_cache: options[:no_cache]).run
-                ensure
-                  bot.delete_message(canceller) if bot
-                end
+                Deploy::Runner.new(deploy_job, force: options[:force], async_wait: step[:async_wait], no_cache: options[:no_cache]).run
 
+                bot.delete_message(canceller) if bot
                 callback.complete_deploy(deploy_job:)
               end
             end

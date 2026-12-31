@@ -29,13 +29,13 @@ module Genova
             @deploy_job.task_definition_arn = result.service.task_definition
             @deploy_job.save
 
-            if @async_wait && !Standalone.enabled?
+            if @async_wait
               @logger.info('Monitor ECR service update status in asynchronous mode.')
               ::Ecs::ServiceProvisioningWorker.perform_async(@deploy_job.id)
             else
               @logger.info('Monitor ECR service update status in synchronous mode.')
               @logger.info('You can stop monitoring by pressing Ctrl+C.') if @deploy_job.mode == DeployJob.mode.find_value(:manual)
-              ::Ecs::ServiceProvisioningWorker.new.monitor(@deploy_job)
+              ::Ecs::ServiceProvisioningWorker.new.perform(@deploy_job.id)
             end
           end
 

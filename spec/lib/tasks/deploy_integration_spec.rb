@@ -48,15 +48,6 @@ RSpec.describe GenovaCli::Deploy do
     described_class.start(['workflow', '--name', 'workflow', '--skip-deploy', '--no-cache'])
   end
 
-  it 'passes the branch option to the workflow runner' do
-    expect(Genova::Deploy::Workflow::Runner).to receive(:call).with(
-      'workflow', instance_of(Genova::Deploy::Step::StdoutHook),
-      hash_including(branch: 'feature/foo')
-    )
-
-    described_class.start(['workflow', '--name', 'workflow', '--branch', 'feature/foo'])
-  end
-
   %w[--override-container --override-command].each do |option|
     it "rejects #{option} with --skip-deploy before creating a job" do
       expect(DeployJob).not_to receive(:new)

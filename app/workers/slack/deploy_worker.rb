@@ -40,13 +40,10 @@ module Slack
       transaction = Genova::Deploy::Transaction.new(params[:repository])
       bot.send_message('Please wait as other deployments are in progress.') if transaction.running?
 
-      begin
-        Genova::Deploy::Runner.new(deploy_job).run
-      ensure
-        bot.delete_message(canceller)
-      end
-
+      Genova::Deploy::Runner.new(deploy_job).run
       deploy_job.reload
+
+      bot.delete_message(canceller)
       bot.complete_deploy(deploy_job:)
     rescue => e
       params.present? ? send_error(e, id, params[:user]) : send_error(e, id)

@@ -1,9 +1,9 @@
 default: &default
   clients:
     default:
-      database: <%= ENV.fetch('MONGO_DB', 'genova') %>
+      database: <%= ENV['MONGO_DB'] %>
       hosts:
-        - <%= ENV.fetch('MONGO_HOST', 'localhost') %>:<%= ENV.fetch('MONGO_PORT', 27017) %>
+        - <%= ENV['MONGO_HOST'] %>:<%= ENV['MONGO_PORT'] %>
   options:
     raise_not_found_error: false
 
@@ -16,7 +16,7 @@ test:
     default:
       database: <%= ENV['MONGO_DB_TEST'] %>
       hosts:
-        - <%= ENV.fetch('MONGO_HOST', 'localhost') %>:<%= ENV.fetch('MONGO_PORT', 27017) %>
+        - <%= ENV['MONGO_HOST'] %>:<%= ENV['MONGO_PORT'] %>
 
 production:
   <<: *default

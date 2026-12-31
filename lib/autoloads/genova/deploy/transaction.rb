@@ -11,8 +11,6 @@ module Genova
       end
 
       def begin
-        return if Standalone.enabled?
-
         cancel if @force
 
         @logger.info('Begin transaction.')
@@ -35,14 +33,10 @@ module Genova
       end
 
       def running?
-        return false if Standalone.enabled?
-
         Genova::RedisPool.get.get(@key) || false
       end
 
       def commit
-        return if Standalone.enabled?
-
         @logger.info('Complete the transaction.')
         Genova::RedisPool.get.del(@key)
       end
