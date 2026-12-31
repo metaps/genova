@@ -39,6 +39,37 @@ module Genova
         end
       end
 
+      describe 'build_cache' do
+        it 'returns the cache tag in the repository of the image' do
+          expect(ecr_client.build_cache('app/web')).to match(%r{\A[^/]+\.dkr\.ecr\.[^/]+/app/web:buildcache\z})
+        end
+      end
+
+      describe 'prepare_repository' do
+        it 'does not create the repository if it exists' do
+          allow(ecr).to receive(:describe_repositories).and_return(repositories: [{ repository_name: 'repository' }])
+          expect(ecr).not_to receive(:create_repository)
+
+          ecr_client.prepare_repository('repository')
+        end
+
+        context 'when repository not exist.' do
+          before { allow(ecr).to receive(:describe_repositories).and_return(repositories: []) }
+
+          it 'creates the repository if the create_repository parameter is true' do
+            expect(ecr).to receive(:create_repository).with(repository_name: 'repository')
+
+            ecr_client.prepare_repository('repository')
+          end
+
+          it 'should return error if the create_repository parameter is false' do
+            allow(Settings.ecr).to receive(:create_repository).and_return(false)
+
+            expect { ecr_client.prepare_repository('repository') }.to raise_error(Exceptions::ValidationError)
+          end
+        end
+      end
+
       describe 'push_image' do
         let(:image) { double(::Docker::Image) }
 
@@ -48,37 +79,27 @@ module Genova
           allow(::Docker::Image).to receive(:get).and_return(image)
         end
 
-        context 'when repository exist.' do
-          before do
-            allow(ecr).to receive(:describe_repositories).and_return(repositories: [{ repository_name: 'repository' }])
-          end
+        it 'pushes latest and the build tag by default' do
+          ecr_client.push_image('build-123', 'repository')
 
-          it 'pushes latest and the build tag by default' do
-            ecr_client.push_image('build-123', 'repository')
+          expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:latest')).ordered
+          expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:build-123')).ordered
+          expect(image).to have_received(:push).twice
+          expect(::Docker::Image).to have_received(:get).with('repository:build-123')
+        end
 
-            expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:latest')).ordered
-            expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:build-123')).ordered
-            expect(image).to have_received(:push).twice
-            expect(::Docker::Image).to have_received(:get).with('repository:build-123')
-          end
+        it 'tags and pushes only the build tag when push_latest is false' do
+          ecr_client.push_image('build-123', 'repository', push_latest: false)
 
-          it 'tags and pushes only the build tag when push_latest is false' do
-            ecr_client.push_image('build-123', 'repository', push_latest: false)
-
-            expect(image).to have_received(:tag).with(repo: end_with('/repository'), tag: 'build-123').once
-            expect(image).to have_received(:tag).once
-            expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:build-123')).once
-            expect(image).to have_received(:push).once
-          end
+          expect(image).to have_received(:tag).with(repo: end_with('/repository'), tag: 'build-123').once
+          expect(image).to have_received(:tag).once
+          expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:build-123')).once
+          expect(image).to have_received(:push).once
         end
 
         context 'when the push fails.' do
           let(:logger) { instance_double(::Logger, info: nil, warn: nil) }
           let(:ecr_client) { Ecr::Client.new(logger) }
-
-          before do
-            allow(ecr).to receive(:describe_repositories).and_return(repositories: [{ repository_name: 'repository' }])
-          end
 
           def reject(tag)
             allow(image).to receive(:push).with(nil, repo_tag: end_with(":#{tag}")) do |&block|
@@ -106,28 +127,6 @@ module Genova
 
             expect(logger).to have_received(:warn).with(/latest\] denied/)
             expect(image).to have_received(:push).with(nil, repo_tag: end_with(':build-123'))
-          end
-        end
-
-        context 'when repository not exist.' do
-          context 'when the create_repository parameter is true' do
-            it 'should image push' do
-              allow(ecr).to receive(:describe_repositories).and_return(repositories: [])
-              allow(ecr).to receive(:create_repository)
-
-              ecr_client.push_image('image_tag', 'repository')
-              expect(image).to have_received(:push).twice
-            end
-          end
-
-          context 'when the create_repository parameter is false' do
-            it 'should return error' do
-              allow(Settings.ecr).to receive(:create_repository).and_return(false)
-              allow(ecr).to receive(:describe_repositories).and_return(repositories: [])
-              allow(Aws::ECR::Client).to receive(:new).and_return(ecr)
-
-              expect { ecr_client.push_image('image_tag', 'repository') }.to raise_error(Exceptions::ValidationError)
-            end
           end
         end
       end

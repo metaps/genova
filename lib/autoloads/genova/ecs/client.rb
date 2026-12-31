@@ -175,6 +175,7 @@ module Genova
         count = 0
         @deploy_job.docker_build_time = 0
         pushed_builds = {}
+        use_cache = use_build_cache?
 
         containers_config.each do |container_config|
           container_definition = task_definition[:container_definitions].find { |container| container[:name] == container_config[:name] }
@@ -187,6 +188,10 @@ module Genova
 
           # Containers in the same repository share one tag, and an immutable tag can only be pushed once.
           next if pushed_builds.key?(repository_name) && pushed_builds[repository_name] == build
+
+          # The build cache can only be exported to an existing repository.
+          @ecr_client.prepare_repository(repository_name)
+          build_options[:cache] = @ecr_client.build_cache(repository_name) if use_cache
 
           @deploy_job.docker_build_time += @docker_client.build_image(container_config, repository_name, tag, **build_options)
           @ecr_client.push_image(
@@ -214,6 +219,14 @@ module Genova
           args: build[:args].to_h.transform_values(&:to_s),
           secret_args: build[:secret_args].to_h.transform_values(&:to_s)
         }
+      end
+
+      def use_build_cache?
+        enabled = Settings.dig('docker', 'build', 'cache')
+        # Runners do not keep the local build cache between jobs.
+        enabled = Standalone.enabled? if enabled.nil?
+
+        enabled && @docker_client.cache_supported?
       end
 
       def use_latest?(task_definition, image)

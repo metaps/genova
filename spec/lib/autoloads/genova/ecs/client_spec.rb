@@ -50,6 +50,7 @@ module Genova
           allow(Ecs::Task::Client).to receive(:new).and_return(task_client)
 
           allow(ecr_client).to receive(:authenticate)
+          allow(ecr_client).to receive(:prepare_repository)
           allow(ecr_client).to receive(:push_image)
           allow(Ecr::Client).to receive(:new).and_return(ecr_client)
         end
@@ -95,6 +96,30 @@ module Genova
             expect(task_client).to have_received(:register).with('task_definition_path', task_overrides, tag: deploy_job.label)
             expect(docker_client).to have_received(:build_image).with(containers[0], 'web', deploy_job.label)
             expect(docker_client).to have_received(:build_image).with(containers[1], 'app', deploy_job.label)
+          end
+
+          [
+            { setting: true, standalone: false, supported: true, used: true },
+            { setting: nil, standalone: true, supported: true, used: true },
+            { setting: nil, standalone: true, supported: false, used: false },
+            { setting: nil, standalone: false, supported: true, used: false },
+            { setting: false, standalone: true, supported: true, used: false }
+          ].each do |params|
+            it "#{params[:used] ? 'uses' : 'does not use'} the build cache of each repository when #{params.except(:used)}" do
+              allow(Settings).to receive(:dig).and_call_original
+              allow(Settings).to receive(:dig).with('docker', 'build', 'cache').and_return(params[:setting])
+              allow(Standalone).to receive(:enabled?).and_return(params[:standalone])
+              allow(docker_client).to receive(:cache_supported?).and_return(params[:supported])
+              allow(ecr_client).to receive(:build_cache) { |repository_name| "#{repository_name}:buildcache" }
+              allow(deploy_config).to receive(config_lookup).and_return(path: 'task.yml', containers: containers)
+
+              client.public_send(deploy_method)
+
+              %w[web app].each_with_index do |repository_name, i|
+                options = params[:used] ? { cache: "#{repository_name}:buildcache" } : {}
+                expect(docker_client).to have_received(:build_image).with(containers[i], repository_name, deploy_job.label, **options)
+              end
+            end
           end
         end
 
@@ -308,6 +333,7 @@ module Genova
 
             it 'registers the task definition with the image of the job in standalone mode' do
               allow(Standalone).to receive(:enabled?).and_return(true)
+              allow(docker_client).to receive(:cache_supported?).and_return(false)
               allow(deploy_config).to receive(:find_service).and_return(containers: [{ name: 'web', build: '.' }])
 
               client.deploy_service

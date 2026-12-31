@@ -55,6 +55,20 @@ module Genova
               filtered_command: a_string_including(' --platform linux/arm64 ')
             )
           end
+
+          it 'passes the build cache to Docker' do
+            docker_client.build_image(container_config, 'web', 'build-1', cache: 'example.com/web:buildcache')
+
+            expect(Command::Executor).to have_received(:call) do |command, _, _|
+              expect(command.last(5)).to eq(
+                [
+                  '--cache-from', 'type=registry,ref=example.com/web:buildcache',
+                  '--cache-to', 'type=registry,ref=example.com/web:buildcache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true',
+                  "#{Rails.root}/config"
+                ]
+              )
+            end
+          end
         end
 
         context 'when the repository contains malicious settings' do
@@ -122,6 +136,20 @@ module Genova
               end
             end
           end
+        end
+      end
+
+      describe 'cache_supported?' do
+        let(:docker_client) { Genova::Docker::Client.new(double(CodeManager::Git), ::Logger.new(nil)) }
+
+        it 'returns true if the containerd image store is enabled' do
+          allow(::Docker).to receive(:info).and_return('DriverStatus' => [['driver-type', 'io.containerd.snapshotter.v1']])
+          expect(docker_client.cache_supported?).to eq(true)
+        end
+
+        it 'returns false if the containerd image store is disabled' do
+          allow(::Docker).to receive(:info).and_return('DriverStatus' => [['Backing Filesystem', 'extfs']])
+          expect(docker_client.cache_supported?).to eq(false)
         end
       end
 
