@@ -29,6 +29,10 @@ When a service update that is monitored synchronously fails or times out, the de
 
 If only the push of the deployment tag (`github.deployment_tag`) fails, the error is logged and the deployment is treated as successful, because ECS has already been updated.
 
+### IAM permissions for ECR
+
+genova now runs `docker login` for ECR, so a Dockerfile can use private ECR images in `FROM`. Pulling them requires `ecr:BatchGetImage` and `ecr:GetDownloadUrlForLayer`.
+
 ### Failure of an image push
 
 When pushing the image used by the task definition to ECR fails, the deployment now ends with an error before ECS is updated. Previously, the failure was ignored. A failure to push the `latest` tag is only logged as a warning, unless the task definition uses `latest`.
