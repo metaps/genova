@@ -188,6 +188,8 @@ module Genova
           # Containers in the same repository share one tag, and an immutable tag can only be pushed once.
           next if pushed_builds.key?(repository_name) && pushed_builds[repository_name] == build
 
+          build_options[:cache] = @ecr_client.build_cache(repository_name) if Settings.dig('docker', 'build', 'cache')
+
           @deploy_job.docker_build_time += @docker_client.build_image(container_config, repository_name, tag, **build_options)
           @ecr_client.push_image(
             tag,

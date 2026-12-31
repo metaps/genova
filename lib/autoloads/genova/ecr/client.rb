@@ -2,6 +2,7 @@ module Genova
   module Ecr
     class Client
       IMAGE_TAG_LATEST = 'latest'.freeze
+      IMAGE_TAG_BUILD_CACHE = 'buildcache'.freeze
 
       def initialize(logger)
         @ecr = Aws::ECR::Client.new
@@ -16,6 +17,10 @@ module Genova
         username, password = Base64.strict_decode64(authorization_token).split(':')
         ::Docker.authenticate!(username:, password:, serveraddress: "https://#{@base_path}")
         login(username, password)
+      end
+
+      def build_cache(repository_name)
+        "#{@base_path}/#{repository_name}:#{IMAGE_TAG_BUILD_CACHE}"
       end
 
       def push_image(image_tag, repository_name, push_latest: true, require_latest: false)

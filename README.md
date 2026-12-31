@@ -111,6 +111,11 @@ jobs:
 * `async_wait` is ignored. Every service update is monitored until it completes.
 * The AWS session lasts one hour by default. If the deployment may take longer, set `role-duration-seconds` of `aws-actions/configure-aws-credentials` and the maximum session duration of the IAM role.
 * `settings` has the same format as `config/settings.local.yml`. Do not write secrets in it.
+* Runners do not keep the Docker build cache between jobs. To reuse the layers that have not changed, set `docker.build.cache: true` in `settings`. The cache is stored in the ECR repository of each image with the tag `buildcache`.
+  * The IAM role also requires `ecr:GetDownloadUrlForLayer`.
+  * If image tags are immutable, exclude `buildcache` from the immutability. Otherwise, the cache is never updated after the first build.
+  * The cache includes the layers of intermediate stages. Values passed as build arguments may remain in it, so restrict who can pull from the repository.
+  * Replaced caches remain as untagged images. Delete them with an ECR lifecycle policy.
 * The runner must have the same CPU architecture as the ECS tasks, unless `platform` is specified in `config/deploy.yml` and the runner can build for it.
 * The genova image is pulled from GHCR when the action is referenced by `develop`, a version tag, or the full commit SHA of either. For other references, it is built on the runner, which takes a few minutes.
 * `github.token` can only read the repository that runs the workflow and public repositories. To deploy another private repository, or to use private submodules, pass a token that can read them to `github-token`.

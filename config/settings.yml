@@ -20,6 +20,10 @@ docker:
   #   # Memory usage allowed at build time. For example `1024m`.
   #   # This option maps to `docker build --memory`.
   #   # memory:
+  #
+  #   # Specify `true` to store the build cache in the ECR repository of the image, with the tag `buildcache`.
+  #   # The containerd image store must be enabled in Docker.
+  #   # cache: false
 
 github:
   # Repository account or organization.

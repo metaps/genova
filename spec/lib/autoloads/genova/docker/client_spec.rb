@@ -55,6 +55,20 @@ module Genova
               filtered_command: a_string_including(' --platform linux/arm64 ')
             )
           end
+
+          it 'passes the build cache to Docker' do
+            docker_client.build_image(container_config, 'web', 'build-1', cache: 'example.com/web:buildcache')
+
+            expect(Command::Executor).to have_received(:call) do |command, _, _|
+              expect(command.last(5)).to eq(
+                [
+                  '--cache-from', 'type=registry,ref=example.com/web:buildcache',
+                  '--cache-to', 'type=registry,ref=example.com/web:buildcache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true',
+                  "#{Rails.root}/config"
+                ]
+              )
+            end
+          end
         end
 
         context 'when the repository contains malicious settings' do

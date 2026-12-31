@@ -39,6 +39,12 @@ module Genova
         end
       end
 
+      describe 'build_cache' do
+        it 'returns the cache tag in the repository of the image' do
+          expect(ecr_client.build_cache('app/web')).to match(%r{\A[^/]+\.dkr\.ecr\.[^/]+/app/web:buildcache\z})
+        end
+      end
+
       describe 'push_image' do
         let(:image) { double(::Docker::Image) }
 

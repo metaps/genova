@@ -96,6 +96,18 @@ module Genova
             expect(docker_client).to have_received(:build_image).with(containers[0], 'web', deploy_job.label)
             expect(docker_client).to have_received(:build_image).with(containers[1], 'app', deploy_job.label)
           end
+
+          it 'uses the build cache of each repository if it is enabled' do
+            allow(Settings).to receive(:dig).and_call_original
+            allow(Settings).to receive(:dig).with('docker', 'build', 'cache').and_return(true)
+            allow(ecr_client).to receive(:build_cache) { |repository_name| "#{repository_name}:buildcache" }
+            allow(deploy_config).to receive(config_lookup).and_return(path: 'task.yml', containers: containers)
+
+            client.public_send(deploy_method)
+
+            expect(docker_client).to have_received(:build_image).with(containers[0], 'web', deploy_job.label, cache: 'web:buildcache')
+            expect(docker_client).to have_received(:build_image).with(containers[1], 'app', deploy_job.label, cache: 'app:buildcache')
+          end
         end
 
         describe 'deploy_run_task' do
