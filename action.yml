@@ -21,11 +21,21 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Build genova
+    - name: Prepare genova
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
-      run: docker build -q -t genova-action -f "$ACTION_PATH/docker/base/Dockerfile" "$ACTION_PATH"
+        ACTION_REF: ${{ github.action_ref }}
+      run: |
+        image="ghcr.io/metaps/genova:$ACTION_REF-$(tr '[:upper:]' '[:lower:]' <<< "$RUNNER_ARCH")"
+
+        # Images are published only for `develop` and version tags.
+        if docker pull -q "$image"; then
+          docker tag "$image" genova-action
+        else
+          echo "$image is not available. Building it from the source."
+          docker build -q -t genova-action -f "$ACTION_PATH/docker/base/Dockerfile" "$ACTION_PATH"
+        fi
 
     - name: Deploy
       shell: bash
