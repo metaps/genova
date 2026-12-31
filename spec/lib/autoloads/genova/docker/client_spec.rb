@@ -154,6 +154,17 @@ module Genova
           expect(Command::Executor).not_to have_received(:call)
         end
 
+        it 'rejects a Dockerfile that is outside after Docker cleans the path' do
+          FileUtils.mkdir_p(["#{repos_path}/safe/deep", "#{repos_path}/safe/outside"])
+          FileUtils.touch("#{repos_path}/safe/outside/Dockerfile")
+          File.symlink("#{repos_path}/safe/deep", "#{repos_path}/app/link")
+          File.symlink("#{tmp}/outside", "#{repos_path}/app/outside")
+
+          expect { docker_client.build_image({ name: 'web', build: { context: '../app', dockerfile: 'link/../outside/Dockerfile' } }, 'web', 'build-1') }
+            .to raise_error(Exceptions::ValidationError, /outside the repository/)
+          expect(Command::Executor).not_to have_received(:call)
+        end
+
         it 'rejects a Dockerfile that is a symbolic link to the outside' do
           File.symlink("#{tmp}/outside/Dockerfile", "#{repos_path}/app/Dockerfile.link")
 

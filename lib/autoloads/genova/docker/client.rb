@@ -17,7 +17,7 @@ module Genova
 
         config_base_path = Pathname(@code_manager.base_path).join('config').to_s
         docker_base_path = File.expand_path(build[:context], config_base_path)
-        docker_file_path = Pathname(docker_base_path).join(build[:docker_filename]).to_s
+        docker_file_path = Pathname(docker_base_path).join(build[:docker_filename]).cleanpath.to_s
 
         raise Exceptions::ValidationError, "#{build[:docker_filename]} does not exist. [#{docker_file_path}]" unless File.file?(docker_file_path)
 
