@@ -47,13 +47,27 @@ module Genova
         tags.each { |tag| image.tag(repo: repository, tag:) }
 
         tags.each do |tag|
-          repo_tag = "#{repository}:#{tag}"
-          image.push(nil, repo_tag:)
-          @logger.info("Push the built image to the ECR. [#{repo_tag}]")
+          push(image, "#{repository}:#{tag}")
+        rescue Exceptions::ImagePushError => e
+          # `latest` is not used by task definitions, and is always rejected if tags are immutable.
+          raise e unless tag == IMAGE_TAG_LATEST
+
+          @logger.warn(e.message)
         end
       end
 
       private
+
+      # Docker responds with 200 even if the push fails, and reports the error in the response body.
+      def push(image, repo_tag)
+        body = +''
+        image.push(nil, repo_tag:) { |chunk| body << chunk }
+
+        error = body.each_line.filter_map { |line| JSON.parse(line)['error'] if line.present? }.first
+        raise Exceptions::ImagePushError, "Failed to push the image to the ECR. [#{repo_tag}] #{error}" if error
+
+        @logger.info("Push the built image to the ECR. [#{repo_tag}]")
+      end
 
       def base_path
         account = ENV.fetch('AWS_ACCOUNT_ID', '')
