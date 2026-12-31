@@ -37,7 +37,6 @@ module GenovaCli
         if options[:skip_deploy] && (options[:override_container].present? || options[:override_command].present?)
           raise ::Genova::Exceptions::InvalidArgumentError, '--skip-deploy cannot be combined with --override-container or --override-command.'
         end
-
         validate_note!(options[:note])
         return unless confirm(options)
 
