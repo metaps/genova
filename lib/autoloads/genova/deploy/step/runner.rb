@@ -5,6 +5,7 @@ module Genova
         class << self
           def call(steps, callback, options)
             settings = find_all_repository_settings(steps, options)
+            deploying_ids = []
 
             steps.each.with_index(1) do |step, i|
               callback.start_step(index: i)
@@ -53,10 +54,13 @@ module Genova
                 end
 
                 callback.complete_deploy(deploy_job:)
+                deploying_ids << deploy_job.id if deploy_job.status == DeployJob.status.find_value(:deploying)
               end
             end
 
-            callback.complete_steps(user: options[:slack_user_id], skip_deploy: options[:skip_deploy])
+            # Asynchronous updates may have finished while the later steps were running.
+            pending = deploying_ids.any? && DeployJob.where(:id.in => deploying_ids, status: DeployJob.status.find_value(:deploying)).exists?
+            callback.complete_steps(user: options[:slack_user_id], skip_deploy: options[:skip_deploy], pending:)
           end
 
           # Resolved up front so that a step defined with an unusable `alias` is rejected before
