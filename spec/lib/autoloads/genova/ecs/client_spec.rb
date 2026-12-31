@@ -270,6 +270,36 @@ module Genova
               expect(ecr_client).to have_received(:push_image).with(deploy_job.label, 'app', push_latest: true, require_latest: true).once
             end
 
+            it 'regards a string and a hash of the same build as equal' do
+              allow(deploy_config).to receive(:find_service).and_return(
+                containers: [{ name: 'web', build: '.' }, { name: 'worker', build: { context: './', dockerfile: 'Dockerfile' } }]
+              )
+
+              client.deploy_service
+
+              expect(ecr_client).to have_received(:push_image).once
+            end
+
+            it 'requires latest only if the same repository URI uses it' do
+              allow(task_definition).to receive(:[]).with(:container_definitions).and_return(
+                [{ name: 'web', image: 'example.com/app:build-1' }, { name: 'log', image: 'other.example.com/app:latest' }, { name: 'proxy', image: 'example.com/team/app' }]
+              )
+              allow(deploy_config).to receive(:find_service).and_return(containers: [{ name: 'web', build: '.' }])
+
+              client.deploy_service
+
+              expect(ecr_client).to have_received(:push_image).with(deploy_job.label, 'app', push_latest: true, require_latest: false)
+            end
+
+            it 'registers the task definition with the image of the job in standalone mode' do
+              allow(Standalone).to receive(:enabled?).and_return(true)
+              allow(deploy_config).to receive(:find_service).and_return(containers: [{ name: 'web', build: '.' }])
+
+              client.deploy_service
+
+              expect(task_client).to have_received(:register).with(anything, anything, tag: deploy_job.label, build_container_names: ['web'])
+            end
+
             it 'builds and pushes every image if the builds are different' do
               allow(deploy_config).to receive(:find_service).and_return(
                 containers: [{ name: 'web', build: '.' }, { name: 'worker', build: { context: '..' } }]

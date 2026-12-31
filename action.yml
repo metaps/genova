@@ -22,6 +22,7 @@ runs:
   using: composite
   steps:
     - name: Prepare genova
+      id: build
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
@@ -33,18 +34,22 @@ runs:
         image="ghcr.io/$repository:$ACTION_REF-$arch"
 
         # Images are published only for `develop` and version tags.
+        # Jobs on the same Docker daemon may use different versions, so the image is not referred to by name.
         if docker pull -q "$image"; then
-          docker tag "$image" genova-action
+          docker image inspect --format '{{.Id}}' "$image" > "$RUNNER_TEMP/genova-image-id"
         else
           echo "$image is not available. Building it from the source."
-          docker build -t genova-action -f "$ACTION_PATH/docker/base/Dockerfile" "$ACTION_PATH"
+          docker build --iidfile "$RUNNER_TEMP/genova-image-id" -f "$ACTION_PATH/docker/base/Dockerfile" "$ACTION_PATH"
         fi
+
+        echo "image=$(cat "$RUNNER_TEMP/genova-image-id")" >> "$GITHUB_OUTPUT"
 
     - name: Deploy
       shell: bash
       env:
         GENOVA_DEPLOY_USER: ${{ github.actor }}
         GENOVA_GITHUB_TOKEN: ${{ inputs.github-token }}
+        GENOVA_IMAGE: ${{ steps.build.outputs.image }}
         INPUT_BRANCH: ${{ inputs.branch }}
         INPUT_NOTE: ${{ inputs.note }}
         INPUT_SETTINGS: ${{ inputs.settings }}
@@ -77,5 +82,5 @@ runs:
           -e RAILS_ENV=production \
           -e SECRET_KEY_BASE_DUMMY=1 \
           -e THOR_SILENCE_DEPRECATION=true \
-          genova-action \
+          "$GENOVA_IMAGE" \
           sh -c 'printf "%s\n" "$INPUT_SETTINGS" > config/settings.local.yml && exec bundle exec thor genova:deploy workflow "$@"' genova "${args[@]}"
