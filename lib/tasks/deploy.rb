@@ -42,8 +42,7 @@ module GenovaCli
           raise ::Genova::Exceptions::InvalidArgumentError, '--skip-deploy cannot be combined with --override-container or --override-command.'
         end
         validate_note!(options[:note])
-        prompt = options[:skip_deploy] ? '> Do you want to build and push images without deploying? (y/n): ' : '> Do you want to deploy? (y/n): '
-        return if options[:interactive] && !HighLine.new.agree(prompt, '')
+        return unless confirm(options)
 
         prepare(options)
         repository_settings = ::Genova::Config::SettingsHelper.find_repository(options[:repository])
@@ -78,6 +77,13 @@ module GenovaCli
         }
 
         ::Genova::Deploy::Runner.new(deploy_job, params).run
+      end
+
+      def confirm(options)
+        return true unless options[:interactive]
+
+        prompt = options[:skip_deploy] ? '> Do you want to build and push images without deploying? (y/n): ' : '> Do you want to deploy? (y/n): '
+        HighLine.new.agree(prompt, '')
       end
 
       def validate_note!(note)
@@ -137,6 +143,7 @@ module GenovaCli
     def workflow
       executor = linux_user_name
       validate_note!(options[:note])
+      return unless confirm(options)
 
       ::Genova::Deploy::Workflow::Runner.call(
         options[:name],
@@ -144,6 +151,7 @@ module GenovaCli
         mode: DeployJob.mode.find_value(:manual),
         linux_user_name: executor,
         branch: options[:branch],
+        tag: options[:tag],
         force: options[:force],
         skip_deploy: options[:skip_deploy],
         no_cache: options.key?(:'no-cache'),
