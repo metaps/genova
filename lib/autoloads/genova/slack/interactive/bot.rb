@@ -202,7 +202,13 @@ module Genova
 
           blocks = []
           blocks << BlockKit::Helper.section("<@#{params[:deploy_job].slack_user_id}>") if params[:deploy_job].mode == DeployJob.mode.find_value(:slack)
-          blocks << BlockKit::Helper.section('Deployment is complete.')
+          blocks << BlockKit::Helper.section(
+            if params[:deploy_job].status == DeployJob.status.find_value(:deploying)
+              'Service update has started. An error will be reported here if it fails.'
+            else
+              'Deployment is complete.'
+            end
+          )
           blocks << BlockKit::Helper.section_fieldset(fields)
 
           send(blocks)

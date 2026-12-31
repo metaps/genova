@@ -19,7 +19,7 @@ module Ecs
       logger.error(e.backtrace.join("\n"))
 
       deploy_job.update_status_failure
-      send_error(e, deploy_job.slack_timestamp, deploy_job.slack_user_id) if deploy_job.mode == DeployJob.mode.find_value(:slack)
+      send_error(e, deploy_job.slack_timestamp, deploy_job.slack_user_id) if deploy_job.slack_timestamp.present?
     end
 
     def monitor(deploy_job)

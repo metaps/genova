@@ -299,6 +299,7 @@ module Genova
             allow(deploy_job).to receive(:slack_user_id)
             allow(deploy_job).to receive(:task_definition_arn).and_return('task_definition_arn')
             allow(deploy_job).to receive(:task_arns).and_return(['task_arn'])
+            allow(deploy_job).to receive(:status)
 
             expect { bot.complete_deploy(deploy_job:) }.not_to raise_error
           end
