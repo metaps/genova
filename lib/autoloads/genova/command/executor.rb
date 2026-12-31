@@ -50,7 +50,7 @@ module Genova
 
           exit_status = nil
 
-          Open3.popen3(*Array(command)) do |stdin, stdout, stderr, wait_thr|
+          Open3.popen3(*Array(command), pgroup: true) do |stdin, stdout, stderr, wait_thr|
             handle_io(stdin, stdout, stderr, logger, options[:stdin_data])
             exit_status = wait_thr.value
           rescue SignalException
@@ -62,8 +62,9 @@ module Genova
           exit_status
         end
 
+        # A command given as a string may run under a shell, so its whole process group is stopped.
         def terminate(pid)
-          Process.kill('TERM', pid)
+          Process.kill('TERM', -pid)
         rescue Errno::ESRCH
           # The child has already exited.
         end

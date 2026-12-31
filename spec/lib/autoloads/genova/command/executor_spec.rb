@@ -32,7 +32,7 @@ module Genova
 
           allow(Open3).to receive(:popen3).and_wrap_original do |original, *args, &block|
             original.call(*args) do |*streams|
-              if args == login_command
+              if args.first(login_command.size) == login_command
                 ready << true
                 resume.pop
               end
@@ -86,15 +86,31 @@ module Genova
           expect(output.string).not_to include('private-password')
         end
 
-        it 'terminates the child when interrupted' do
-          command = [RbConfig.ruby, '-e', '$stdout.sync = true; puts "started"; sleep 30']
-          logger = ::Logger.new(nil)
-          allow(logger).to receive(:info).and_call_original
-          allow(logger).to receive(:info).with('started') { raise Interrupt }
+        {
+          'a command' => [RbConfig.ruby, '-e', '$stdout.sync = true; puts $$; sleep 30'],
+          'a child of a shell' => 'sleep 30 & echo $!; wait'
+        }.each do |name, command|
+          it "terminates #{name} when interrupted" do
+            pid = nil
+            logger = ::Logger.new(nil)
+            allow(logger).to receive(:info).and_call_original
+            allow(logger).to receive(:info).with(/\A\d+\z/) do |line|
+              pid = line.to_i
+              raise Interrupt
+            end
 
-          Timeout.timeout(10) do
-            expect { Command::Executor.call(command, logger) }.to raise_error(Interrupt)
+            Timeout.timeout(10) do
+              expect { Command::Executor.call(command, logger) }.to raise_error(Interrupt)
+              sleep 0.05 while process_alive?(pid)
+            end
           end
+        end
+
+        def process_alive?(pid)
+          Process.kill(0, pid)
+          !`ps -o stat= -p #{pid}`.start_with?('Z')
+        rescue Errno::ESRCH
+          false
         end
 
         context 'when command is successfully executed' do
