@@ -5,7 +5,7 @@ module Genova
         class << self
           def call(steps, callback, options)
             settings = find_all_repository_settings(steps, options)
-            pending = false
+            deploy_jobs = []
 
             steps.each.with_index(1) do |step, i|
               callback.start_step(index: i)
@@ -53,10 +53,12 @@ module Genova
                 end
 
                 callback.complete_deploy(deploy_job:)
-                pending ||= deploy_job.status == DeployJob.status.find_value(:deploying)
+                deploy_jobs << deploy_job
               end
             end
 
+            # Asynchronous updates may have finished while the later steps were running.
+            pending = deploy_jobs.any? { |deploy_job| deploy_job.reload.status == DeployJob.status.find_value(:deploying) }
             callback.complete_steps(user: options[:slack_user_id], skip_deploy: options[:skip_deploy], pending:)
           end
 
