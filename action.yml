@@ -21,14 +21,27 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Build genova
+    - name: Prepare genova
       id: build
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
+        ACTION_REF: ${{ github.action_ref }}
+        ACTION_REPOSITORY: ${{ github.action_repository }}
       run: |
-        # Jobs on the same Docker daemon may build different versions, so the image is not referred to by name.
-        docker build --iidfile "$RUNNER_TEMP/genova-image-id" -f "$ACTION_PATH/docker/base/Dockerfile" "$ACTION_PATH"
+        repository=$(tr '[:upper:]' '[:lower:]' <<< "$ACTION_REPOSITORY")
+        arch=$(tr '[:upper:]' '[:lower:]' <<< "$RUNNER_ARCH")
+        image="ghcr.io/$repository:$ACTION_REF-$arch"
+
+        # Images are published only for `develop` and version tags.
+        # Jobs on the same Docker daemon may use different versions, so the image is not referred to by name.
+        if docker pull -q "$image"; then
+          docker image inspect --format '{{.Id}}' "$image" > "$RUNNER_TEMP/genova-image-id"
+        else
+          echo "$image is not available. Building it from the source."
+          docker build --iidfile "$RUNNER_TEMP/genova-image-id" -f "$ACTION_PATH/docker/base/Dockerfile" "$ACTION_PATH"
+        fi
+
         echo "image=$(cat "$RUNNER_TEMP/genova-image-id")" >> "$GITHUB_OUTPUT"
 
     - name: Deploy
