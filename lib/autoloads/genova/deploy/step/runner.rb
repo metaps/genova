@@ -30,6 +30,7 @@ module Genova
                   repository: repository_settings.present? ? repository_settings[:name] : repository_name,
                   alias: repository_settings.present? ? repository_settings[:alias] : nil,
                   branch: find_branch(step, i, options),
+                  tag: options[:branch].present? ? nil : options[:tag],
                   cluster: step[:cluster],
                   service:,
                   scheduled_task_rule:,
@@ -72,10 +73,11 @@ module Genova
             Genova::Config::SettingsHelper.find_step_repository(step)
           end
 
-          # Priority is `options[:branch]` (whole workflow), `options[:branches]` (per step),
-          # then the branch defined in `settings.yml`.
+          # Priority is `options[:branch]` and `options[:tag]` (whole workflow), `options[:branches]`
+          # (per step), then the branch defined in `settings.yml`.
           def find_branch(step, index, options)
             return options[:branch] if options[:branch].present?
+            return if options[:tag].present?
 
             override = (options[:branches] || []).find { |k| k[:step] == index }
             override.present? && override[:branch].present? ? override[:branch] : step[:branch]&.to_s
