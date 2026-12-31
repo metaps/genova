@@ -31,6 +31,20 @@ module Genova
             }
             expect { Genova::Slack::RequestHandler.call(payload) }.to_not raise_error
           end
+
+          it 'keeps the lock of the selected repository' do
+            Genova::Slack::SessionStore.load(id).merge({ repository: 'repository' })
+            transaction = Genova::Deploy::Transaction.new('repository', logger: ::Logger.new(nil))
+            transaction.begin
+            lock = transaction.running?
+
+            Genova::Slack::RequestHandler.call({ container: { thread_ts: id }, user: { id: 'user' }, actions: [{ action_id: 'submit_cancel' }] })
+
+            expect(lock).to be_truthy
+            expect(transaction.running?).to eq(lock)
+          ensure
+            transaction&.cancel
+          end
         end
 
         context 'when invoke selected_repository' do
