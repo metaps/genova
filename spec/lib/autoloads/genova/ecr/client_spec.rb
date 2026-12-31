@@ -41,6 +41,7 @@ module Genova
             expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:latest')).ordered
             expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:build-123')).ordered
             expect(image).to have_received(:push).twice
+            expect(::Docker::Image).to have_received(:get).with('repository:build-123')
           end
 
           it 'tags and pushes only the build tag when push_latest is false' do
@@ -50,6 +51,43 @@ module Genova
             expect(image).to have_received(:tag).once
             expect(image).to have_received(:push).with(nil, repo_tag: end_with('/repository:build-123')).once
             expect(image).to have_received(:push).once
+          end
+        end
+
+        context 'when the push fails.' do
+          let(:logger) { instance_double(::Logger, info: nil, warn: nil) }
+          let(:ecr_client) { Ecr::Client.new(logger) }
+
+          before do
+            allow(ecr).to receive(:describe_repositories).and_return(repositories: [{ repository_name: 'repository' }])
+          end
+
+          def reject(tag)
+            allow(image).to receive(:push).with(nil, repo_tag: end_with(":#{tag}")) do |&block|
+              block.call(%({"status":"Preparing"}\r\n{"errorDetail":{"message":"den))
+              block.call(%(ied"},"error":"denied"}\r\n))
+            end
+          end
+
+          it 'raises an error for the build tag' do
+            reject('build-123')
+
+            expect { ecr_client.push_image('build-123', 'repository') }.to raise_error(Exceptions::ImagePushError, /build-123\] denied/)
+          end
+
+          it 'raises an error for the latest tag if the task definition uses it' do
+            reject('latest')
+
+            expect { ecr_client.push_image('build-123', 'repository', require_latest: true) }.to raise_error(Exceptions::ImagePushError, /latest\] denied/)
+          end
+
+          it 'only warns for the latest tag' do
+            reject('latest')
+
+            ecr_client.push_image('build-123', 'repository')
+
+            expect(logger).to have_received(:warn).with(/latest\] denied/)
+            expect(image).to have_received(:push).with(nil, repo_tag: end_with(':build-123'))
           end
         end
 

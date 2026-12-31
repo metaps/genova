@@ -2,6 +2,10 @@ module GenovaCli
   class Utils < Thor
     namespace :utils
 
+    def self.exit_on_failure?
+      true
+    end
+
     desc 'delete-invalid-jobs', 'Delete invalid and inconsistent jobs (jobs older than 1 day).'
     long_desc 'This task is usually performed by cron, so there is no need to do it manually.'
     def delete_invalid_jobs
