@@ -74,6 +74,44 @@ module Genova
         end
       end
 
+      describe 'paths of the repository' do
+        let(:tmp) { File.realpath(Dir.mktmpdir) }
+        let(:repos_path) { code_manager.repos_path }
+
+        before do
+          allow(Rails).to receive(:root).and_return(Pathname(tmp))
+          FileUtils.mkdir_p(["#{repos_path}/config", "#{repos_path}/shared", "#{tmp}/outside"])
+          File.write("#{repos_path}/shared/web.yml", 'family: web')
+          File.write("#{tmp}/outside/web.yml", 'family: outside')
+        end
+
+        after { FileUtils.remove_entry(tmp) }
+
+        it 'should allow a parent directory inside the repository' do
+          expect(code_manager.task_definition_config_path('config/../shared/web.yml')).to eq("#{repos_path}/shared/web.yml")
+        end
+
+        it 'should reject a task definition outside the repository' do
+          path = Pathname("#{tmp}/outside/web.yml").relative_path_from(Pathname("#{repos_path}/config"))
+
+          expect { code_manager.task_definition_config_path("config/#{path}") }
+            .to raise_error(Exceptions::ValidationError, /outside the repository/)
+        end
+
+        it 'should reject a task definition that is a symbolic link to the outside' do
+          File.symlink("#{tmp}/outside/web.yml", "#{repos_path}/config/web.yml")
+
+          expect { code_manager.task_definition_config_path('config/web.yml') }
+            .to raise_error(Exceptions::ValidationError, /outside the repository/)
+        end
+
+        it 'should reject deploy.yml that is a symbolic link to the outside' do
+          File.symlink("#{tmp}/outside/web.yml", "#{repos_path}/config/deploy.yml")
+
+          expect { code_manager.deploy_config }.to raise_error(Exceptions::ValidationError, /outside the repository/)
+        end
+      end
+
       describe 'origin_branches' do
         it 'should return origin branches' do
           allow(code_manager).to receive(:clone)

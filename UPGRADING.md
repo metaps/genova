@@ -21,6 +21,7 @@ The removed endpoint received `github.secret_key` in a request header, and the w
 
 * The files can no longer create arbitrary Ruby objects with tags such as `!ruby/object`.
 * `context` and `dockerfile` must be inside the repository.
+* `config/deploy.yml` and the task definitions must be inside the repository, including the targets of symbolic links.
 * The values of `build` are passed to Docker as they are. Previously, they were interpreted by a shell, so remove any escaping that was added for the shell.
 
 ### Failure of a service deployment
