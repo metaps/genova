@@ -66,4 +66,10 @@ RSpec.describe GenovaCli::Deploy do
       end.to raise_error(Genova::Exceptions::InvalidArgumentError, /cannot be combined/)
     end
   end
+
+  it 'exits with a failure status when the arguments are invalid' do
+    expect { described_class.start(['service', '--bogus']) }
+      .to raise_error(SystemExit) { |e| expect(e.status).to eq(1) }
+      .and output(/No value provided for required options/).to_stderr
+  end
 end

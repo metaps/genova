@@ -86,6 +86,17 @@ module Genova
           expect(output.string).not_to include('private-password')
         end
 
+        it 'terminates the child when interrupted' do
+          command = [RbConfig.ruby, '-e', '$stdout.sync = true; puts "started"; sleep 30']
+          logger = ::Logger.new(nil)
+          allow(logger).to receive(:info).and_call_original
+          allow(logger).to receive(:info).with('started') { raise Interrupt }
+
+          Timeout.timeout(10) do
+            expect { Command::Executor.call(command, logger) }.to raise_error(Interrupt)
+          end
+        end
+
         context 'when command is successfully executed' do
           it 'should not error' do
             expect { Command::Executor.call('date', ::Logger.new($stdout)) }.to_not raise_error

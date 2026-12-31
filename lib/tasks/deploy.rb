@@ -2,6 +2,10 @@ module GenovaCli
   class Deploy < Thor
     namespace :deploy
 
+    def self.exit_on_failure?
+      true
+    end
+
     class_option :'no-cache', desc: 'Build the image without caching.'
     class_option :branch, aliases: :b, desc: 'Branch to deploy.'
     class_option :force, default: false, type: :boolean, aliases: :f, desc: 'If true is specified, it forces a deployment.'
