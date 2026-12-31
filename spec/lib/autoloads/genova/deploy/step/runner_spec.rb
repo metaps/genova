@@ -227,6 +227,12 @@ module Genova
               expect(DeployJob.asc(:id).pluck(:branch)).to eq(%w[2026 branch])
             end
 
+            it 'deploys the tag instead of the configured branches' do
+              Runner.call(steps, StdoutHook.new, mode: DeployJob.mode.find_value(:manual).to_sym, tag: 'v1')
+
+              expect(DeployJob.asc(:id).pluck(:branch, :tag)).to eq([[nil, 'v1'], [nil, 'v1']])
+            end
+
             it 'gives priority to branch option' do
               Runner.call(
                 steps,

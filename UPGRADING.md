@@ -23,9 +23,12 @@ If only the push of the deployment tag (`github.deployment_tag`) fails, the erro
 
 When pushing the image used by the task definition to ECR fails, the deployment now ends with an error before ECS is updated. Previously, the failure was ignored. A failure to push the `latest` tag is only logged as a warning, unless the task definition uses `latest`.
 
-### Branch of the `workflow` command
+### Options of the `workflow` command
 
-`thor genova:deploy workflow --branch` now replaces the branch of every step. Previously, the option was accepted and ignored. Check the scripts that specify it.
+`thor genova:deploy workflow` now applies the following options. Previously, they were accepted and ignored. Check the scripts that specify them.
+
+* `--branch` and `--tag` replace the branch of every step. If both are specified, `--branch` is used.
+* `--interactive` asks for confirmation before deploying.
 
 ## Upgrading from 5.5 to 5.6
 
