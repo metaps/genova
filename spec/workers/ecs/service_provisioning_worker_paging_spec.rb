@@ -17,6 +17,7 @@ module Ecs
       end
       let(:running) { Array.new(101) { |i| ["running-#{i}", 'new_task_definition_arn'] }.to_h }
       let(:stopped) { {} }
+      let(:stopped_reason) { 'reason of' }
       let(:ecs) { Aws::ECS::Client.new(stub_responses: true, region: 'ap-northeast-1') }
 
       before do
@@ -36,7 +37,7 @@ module Ecs
           arns = context.params[:tasks]
           next 'InvalidParameterException' unless arns.size.between?(1, 100)
 
-          { tasks: arns.map { |arn| { task_arn: arn, task_definition_arn: running.merge(stopped)[arn], last_status: 'RUNNING', stopped_reason: "reason of #{arn}" } } }
+          { tasks: arns.map { |arn| { task_arn: arn, task_definition_arn: running.merge(stopped)[arn], last_status: 'RUNNING', stopped_reason: "#{stopped_reason} #{arn}" } } }
         })
       end
 
@@ -65,6 +66,25 @@ module Ecs
 
         it 'raises the reason' do
           expect { described_class.new.monitor(deploy_job) }.to raise_error(Genova::Exceptions::TaskStoppedError, 'reason of stopped-100')
+        end
+      end
+
+      context 'when a new task is stopped by a scale-in' do
+        let(:stopped) { { 'stopped-0' => 'new_task_definition_arn' } }
+        let(:stopped_reason) { 'Scaling activity initiated by (deployment ecs-svc/1)' }
+
+        it 'completes' do
+          described_class.new.monitor(deploy_job)
+          expect(deploy_job.reload.status).to eq('success')
+        end
+      end
+
+      context 'when a new task fails the health checks' do
+        let(:stopped) { { 'stopped-0' => 'new_task_definition_arn' } }
+        let(:stopped_reason) { 'Task failed ELB health checks in (target-group arn)' }
+
+        it 'raises the reason' do
+          expect { described_class.new.monitor(deploy_job) }.to raise_error(Genova::Exceptions::TaskStoppedError, /health checks/)
         end
       end
     end

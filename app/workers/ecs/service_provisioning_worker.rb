@@ -1,6 +1,8 @@
 module Ecs
   class ServiceProvisioningWorker
     LOG_SEPARATOR = '-' * 96
+    # Tasks stopped by a normal scale-in, unlike tasks that failed health checks.
+    SCALE_IN_REASON = 'Scaling activity initiated by'.freeze
 
     include Sidekiq::Worker
     include Genova::Sidekiq::SlackAlert
@@ -83,7 +85,9 @@ module Ecs
       ).flat_map { |page| page[:task_arns] }
 
       describe_tasks(stopped_tasks).each do |task|
-        raise Genova::Exceptions::TaskStoppedError, task[:stopped_reason] if task[:task_definition_arn] == task_definition_arn
+        next if task[:task_definition_arn] != task_definition_arn || task[:stopped_reason].to_s.start_with?(SCALE_IN_REASON)
+
+        raise Genova::Exceptions::TaskStoppedError, task[:stopped_reason]
       end
     end
 
