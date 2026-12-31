@@ -19,15 +19,19 @@ genova has the following features.
 
 * YAML-based task definitions
 * Various deployment methods
+  * GitHub Actions (recommended)
   * Command Line Deploy
   * Slack
-  * GitHub Actions
   * GitHub Webhooks
-* Provides a web console to manage deployment status
+* Provides a web console to manage deployment status (self-hosted server only)
 
 ## How Deployment Works
 
-genova runs on a server that you build in your local environment or in an AWS environment, or [on a GitHub Actions runner](#deploy-from-github-actions) without a server.
+genova runs in one of the following environments.
+
+* [GitHub Actions runner](#deploy-from-github-actions) (recommended): No server is required.
+* Self-hosted server: You build a server in your local environment or in an AWS environment. It is required to deploy from the command line, Slack or GitHub webhooks, and to use the web console. See [Getting started](https://github.com/metaps/genova/wiki/Getting-started).
+
 When a deployment is requested, the following steps will be taken to deploy the application.
 
 1. Acquire the repository to be deployed.
