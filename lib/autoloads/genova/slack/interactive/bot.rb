@@ -304,7 +304,7 @@ module Genova
 
           send([
                  BlockKit::Helper.section(mention),
-                 BlockKit::Helper.section('All deployments are complete.')
+                 BlockKit::Helper.section(params[:pending] ? 'All steps have been executed. Some service updates are still in progress.' : 'All deployments are complete.')
                ])
         end
 

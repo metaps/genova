@@ -305,6 +305,19 @@ module Genova
           end
         end
 
+        describe 'complete_steps' do
+          it 'does not report completion while an update is in progress' do
+            posted = []
+            allow(client).to receive(:chat_postMessage) { |data| posted << data.to_json }
+
+            bot.complete_steps(user: 'user', pending: true)
+            bot.complete_steps(user: 'user', pending: false)
+
+            expect(posted[0]).to include('still in progress')
+            expect(posted[1]).to include('All deployments are complete.')
+          end
+        end
+
         describe 'error' do
           it 'should not error' do
             expect { bot.error(error: Genova::Exceptions::Error.new) }.not_to raise_error

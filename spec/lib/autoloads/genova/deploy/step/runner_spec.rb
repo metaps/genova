@@ -64,6 +64,19 @@ module Genova
               expect(callback).to have_received(:start_step).once
             end
 
+            it 'reports whether an update is still in progress after the last step' do
+              callback = instance_double(SlackHook, start_step: nil, start_deploy: nil, complete_deploy: nil, complete_steps: nil)
+              Runner.call(steps, callback, mode: :auto)
+              expect(callback).to have_received(:complete_steps).with(hash_including(pending: false))
+
+              allow(DeployJob).to receive(:generate_id).and_return('pending')
+              allow(Genova::Deploy::Runner).to receive(:new) do |job, _|
+                double(run: job.update_status_deploying)
+              end
+              Runner.call(steps, callback, mode: :auto)
+              expect(callback).to have_received(:complete_steps).with(hash_including(pending: true))
+            end
+
             it 'stores note in deploy job' do
               Runner.call(steps, StdoutHook.new, mode: DeployJob.mode.find_value(:manual).to_sym, note: 'note')
 
