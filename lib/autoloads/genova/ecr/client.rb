@@ -9,7 +9,6 @@ module Genova
         @base_path = base_path
 
         ::Docker.options[:read_timeout] = Settings.ecr.read_timeout
-        ::Docker.logger = @logger
       end
 
       def authenticate
@@ -18,7 +17,7 @@ module Genova
         ::Docker.authenticate!(username:, password:, serveraddress: "https://#{@base_path}")
       end
 
-      def push_image(image_tag, repository_name, push_latest: true)
+      def push_image(image_tag, repository_name, push_latest: true, require_latest: false)
         next_token = nil
         has_repository = false
 
@@ -43,17 +42,32 @@ module Genova
 
         repository = "#{@base_path}/#{repository_name}"
         tags = push_latest ? [IMAGE_TAG_LATEST, image_tag] : [image_tag]
-        image = ::Docker::Image.get(repository_name)
+        # `latest` may already refer to the image of another deployment on the same Docker daemon.
+        image = ::Docker::Image.get("#{repository_name}:#{image_tag}")
         tags.each { |tag| image.tag(repo: repository, tag:) }
 
         tags.each do |tag|
-          repo_tag = "#{repository}:#{tag}"
-          image.push(nil, repo_tag:)
-          @logger.info("Push the built image to the ECR. [#{repo_tag}]")
+          push(image, "#{repository}:#{tag}")
+        rescue Exceptions::ImagePushError => e
+          # `latest` is always rejected if tags are immutable.
+          raise e if tag != IMAGE_TAG_LATEST || require_latest
+
+          @logger.warn(e.message)
         end
       end
 
       private
+
+      # Docker responds with 200 even if the push fails, and reports the error in the response body.
+      def push(image, repo_tag)
+        body = +''
+        image.push(nil, repo_tag:) { |chunk| body << chunk }
+
+        error = body.each_line.filter_map { |line| JSON.parse(line)['error'] if line.present? }.first
+        raise Exceptions::ImagePushError, "Failed to push the image to the ECR. [#{repo_tag}] #{error}" if error
+
+        @logger.info("Push the built image to the ECR. [#{repo_tag}]")
+      end
 
       def base_path
         account = ENV.fetch('AWS_ACCOUNT_ID', '')

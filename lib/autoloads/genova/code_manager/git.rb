@@ -25,12 +25,7 @@ module Genova
 
         @base_path = @repository_config.nil? || @repository_config[:base_path].nil? ? @repos_path : Pathname(@repos_path).join(@repository_config[:base_path]).to_s
 
-        ::Git.configure do |config|
-          path = Rails.root.join(ENV.fetch('SSH_PRIVATE_KEY', nil)).to_s
-          raise IOError, "File does not exist. [#{path}]" unless File.file?(path)
-
-          config.git_ssh = Rails.root.join('.ssh/git-ssh.sh').to_s
-        end
+        Genova::Github::TokenAuth.enabled? ? Genova::Github::TokenAuth.configure : configure_ssh
       end
 
       def update
@@ -119,7 +114,7 @@ module Genova
       def release(tag, commit)
         git = client
         git.add_tag(tag, commit)
-        git.push('origin', @branch, tags: tag)
+        git.push('origin', "refs/tags/#{tag}")
       end
 
       def default_branch
@@ -132,6 +127,15 @@ module Genova
       end
 
       private
+
+      def configure_ssh
+        ::Git.configure do |config|
+          path = Rails.root.join(ENV.fetch('SSH_PRIVATE_KEY', nil)).to_s
+          raise IOError, "File does not exist. [#{path}]" unless File.file?(path)
+
+          config.git_ssh = Rails.root.join('.ssh/git-ssh.sh').to_s
+        end
+      end
 
       def fetch_config(path)
         path = Pathname(@repository_config[:base_path]).join(path).cleanpath.to_s if @repository_config.present? && @repository_config[:base_path].present?

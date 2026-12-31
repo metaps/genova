@@ -48,7 +48,7 @@ module Github
       allow(chat).to receive(:ts)
       allow(bot).to receive(:show_stop_button).and_return(chat)
       allow(Genova::Slack::Interactive::Bot).to receive(:new).and_return(bot)
-      allow(bot).to receive(:delete_message)
+      allow(bot).to receive(:delete_stop_button)
 
       allow(code_manager).to receive(:deploy_config).and_return(deploy_config)
       allow(code_manager).to receive(:update)
