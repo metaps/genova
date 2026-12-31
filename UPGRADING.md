@@ -1,5 +1,18 @@
 # Upgrading
 
+## Upgrading from 5.7
+
+### GitHub Actions integration
+
+`POST /api/v2/github/actions/push` has been removed. If a GitHub Actions workflow calls this endpoint, directly or through `metaps/action-genova`, use one of the following instead.
+
+* The [`metaps/genova` action](README.md#deploy-from-github-actions), which deploys on the runner.
+* The GitHub webhook (`POST /api/v2/github/push`), which deploys on the genova server according to `auto_deploy`.
+
+### Failure of a service deployment
+
+When a service update that is monitored synchronously fails or times out, the deployment now ends with an error. The CLI exits with status 1, and the remaining steps of a workflow or `auto_deploy` are not executed. Previously, the failure was only recorded and the next step was started.
+
 ## Upgrading from 5.5 to 5.6
 
 ### MongoDB 9.0
