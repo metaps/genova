@@ -28,8 +28,8 @@ module Genova
 
         base_command = build_base_command(repository_name, tag, docker_file_path, platform:)
 
-        command = [*base_command, *build[:options], docker_base_path]
-        filtered_command = [*base_command, *build[:filtered_options], docker_base_path].join(' ')
+        command = [*base_command, *build[:build_args], docker_base_path]
+        filtered_command = [*base_command, *build[:build_args_filtered], docker_base_path].join(' ')
 
         start_time = Time.now
         exit_code = Genova::Command::Executor.call(command, @logger, filtered_command:)
@@ -73,44 +73,52 @@ module Genova
 
       def parse_build_string(context)
         {
-          options: [],
-          filtered_options: [],
+          build_args: [],
+          build_args_filtered: [],
           context: context || '.',
           docker_filename: 'Dockerfile'
         }
       end
 
       def parse_build_hash(build)
-        options = []
-        filtered_options = []
+        result = {
+          build_args: [],
+          build_args_filtered: [],
+          context: build[:context] || '.',
+          docker_filename: build[:dockerfile] || 'Dockerfile'
+        }
 
         if build[:target].present?
-          options.push('--target', build[:target].to_s)
-          filtered_options.push('--target', build[:target].to_s)
+          target_option = ['--target', build[:target].to_s]
+
+          result[:build_args] += target_option
+          result[:build_args_filtered] += target_option
         end
 
         if build[:args].is_a?(Hash)
           build[:args].each do |key, value|
-            encrypted = @cipher.encrypt_format?(value)
+            if @cipher.encrypt_format?(value)
+              result[:build_args] += ['--build-arg', "#{key}=#{@cipher.decrypt(value)}"]
+              result[:build_args_filtered] += ['--build-arg', "#{key}={FILTERD}"]
+            else
+              arg = ['--build-arg', "#{key}=#{value}"]
 
-            options.push('--build-arg', "#{key}=#{encrypted ? @cipher.decrypt(value) : value}")
-            filtered_options.push('--build-arg', "#{key}=#{encrypted ? '{FILTERED}' : value}")
+              result[:build_args] += arg
+              result[:build_args_filtered] += arg
+            end
           end
         end
 
         if build[:secret_args].is_a?(Hash)
           build[:secret_args].each do |key, value|
-            options.push('--build-arg', "#{key}=#{Genova::Utils::SecretFetcher.call(value)}")
-            filtered_options.push('--build-arg', "#{key}={FILTERED}")
+            raw_value = Genova::Utils::SecretFetcher.call(value)
+
+            result[:build_args] += ['--build-arg', "#{key}=#{raw_value}"]
+            result[:build_args_filtered] += ['--build-arg', "#{key}={FILTERD}"]
           end
         end
 
-        {
-          options:,
-          filtered_options:,
-          context: build[:context] || '.',
-          docker_filename: build[:dockerfile] || 'Dockerfile'
-        }
+        result
       end
 
       def parse_docker_build(build)
