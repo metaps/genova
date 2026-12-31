@@ -61,7 +61,10 @@ module Genova
       end
 
       def task_definition_config_path(path)
-        File.expand_path(Pathname(@base_path).join(path).to_s)
+        full_path = File.expand_path(Pathname(@base_path).join(path).to_s)
+        validate_path!(full_path)
+
+        full_path
       end
 
       def origin_branches
@@ -139,9 +142,24 @@ module Genova
 
       def fetch_config(path)
         path = Pathname(@repository_config[:base_path]).join(path).cleanpath.to_s if @repository_config.present? && @repository_config[:base_path].present?
-        config = File.read("#{repos_path}/#{path}")
+        full_path = "#{repos_path}/#{path}"
+        validate_path!(full_path)
+        config = File.read(full_path)
 
         YAML.safe_load(config, permitted_classes: [Symbol, Date, Time], aliases: true).deep_symbolize_keys
+      end
+
+      # Prevents a repository from reading files of other repositories.
+      def validate_path!(path)
+        return if realpath_or_expand(path).start_with?("#{realpath_or_expand(@repos_path)}/")
+
+        raise Exceptions::ValidationError, "Path is outside the repository. [#{path}]"
+      end
+
+      def realpath_or_expand(path)
+        File.realpath(path)
+      rescue Errno::ENOENT
+        File.expand_path(path)
       end
 
       def clone
