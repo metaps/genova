@@ -10,7 +10,7 @@ module Genova
           @logger = logger
         end
 
-        def register(path, task_overrides = {}, params = {})
+        def register(path, task_overrides = {}, build_container_names: [], **params)
           raise IOError, "File does not exist. [#{path}]" unless File.file?(path)
 
           yaml = YAML.unsafe_load(File.read(path))
@@ -19,6 +19,7 @@ module Genova
 
           replace_parameter_variables!(task_definition, params)
           decrypt_environment_variables!(task_definition)
+          tag_build_images!(task_definition[:container_definitions], build_container_names, params[:tag]) if build_container_names.any?
 
           task_definition[:tags] = [] if task_definition[:tags].nil?
           task_definition[:tags] << { key: 'genova.version', value: Version::STRING }
@@ -32,6 +33,16 @@ module Genova
         end
 
         private
+
+        def tag_build_images!(container_definitions, names, tag)
+          container_definitions.each do |container|
+            next unless names.include?(container[:name]) && container[:image].present?
+
+            # Strip the tag or digest after the final slash, retaining any registry port.
+            repository = container[:image].sub(%r{[:@][^/]*\z}, '')
+            container[:image] = "#{repository}:#{tag}"
+          end
+        end
 
         def merge_task_parameters!(task_definition, task_overrides)
           # https://github.com/metaps/genova/issues/291

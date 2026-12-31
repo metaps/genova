@@ -15,9 +15,25 @@ RSpec.describe DeployJobsController, type: :controller do
   end
 
   describe 'GET #index' do
+    before do
+      DeployJob.collection.drop
+    end
+
     it 'should return success' do
       get :index
       expect(response).to have_http_status(:ok)
+    end
+
+    context 'when displaying jobs that skip deployment' do
+      render_views
+
+      it 'labels the job to indicate deployment is skipped' do
+        deploy_job.update!(skip_deploy: true, branch: 'develop')
+
+        get :index
+
+        expect(response.body).to include('Skip deployment')
+      end
     end
 
     context 'when DeployJob has neither branch nor tag' do
@@ -41,6 +57,40 @@ RSpec.describe DeployJobsController, type: :controller do
     context 'when DeployJob exist.' do
       it 'should return 200' do
         expect(get(:show, params: { id: deploy_job.id })).to have_http_status(:ok)
+      end
+
+      context 'when displaying the executor' do
+        render_views
+
+        it 'labels the skipped deployment and displays its registered task definition' do
+          deploy_job.update!(skip_deploy: true)
+
+          get :show, params: { id: deploy_job.id }
+
+          expect(response.body).to include('Skip deployment', 'new_task_definition_arn')
+        end
+
+        it 'shows unknown for existing CLI records' do
+          get :show, params: { id: deploy_job.id }
+
+          expect(response.body).to include('Executor', 'unknown')
+        end
+
+        it 'escapes the CLI login user' do
+          deploy_job.update!(linux_user_name: '<b>alice</b>')
+          get :show, params: { id: deploy_job.id }
+
+          expect(response.body).to include('Executor', '&lt;b&gt;alice&lt;/b&gt;')
+          expect(response.body).not_to include('<b>alice</b>')
+        end
+
+        it 'shows the Slack user under the same label' do
+          deploy_job.update!(mode: :slack, slack_user_name: 'slack-alice')
+          get :show, params: { id: deploy_job.id }
+
+          expect(response.body).to include('Executor', 'slack-alice')
+          expect(response.body).not_to include('Slack user')
+        end
       end
 
       context 'when note contains line breaks' do

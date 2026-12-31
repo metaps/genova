@@ -23,6 +23,8 @@ module Genova
                   mode: options[:mode],
                   slack_user_id: options[:slack_user_id],
                   slack_user_name: options[:slack_user_name],
+                  linux_user_name: options[:linux_user_name],
+                  skip_deploy: options[:skip_deploy] == true,
                   slack_timestamp: options[:slack_timestamp],
                   account: Settings.github.account,
                   repository: repository_settings.present? ? repository_settings[:name] : repository_name,
@@ -43,14 +45,14 @@ module Genova
                   canceller = bot.show_stop_button(deploy_job.id).ts
                 end
 
-                Deploy::Runner.new(deploy_job, force: options[:force], async_wait: step[:async_wait]).run
+                Deploy::Runner.new(deploy_job, force: options[:force], async_wait: step[:async_wait], no_cache: options[:no_cache]).run
 
                 bot.delete_message(canceller) if bot
                 callback.complete_deploy(deploy_job:)
               end
             end
 
-            callback.complete_steps(user: options[:slack_user_id])
+            callback.complete_steps(user: options[:slack_user_id], skip_deploy: options[:skip_deploy])
           end
 
           # Resolved up front so that a step defined with an unusable `alias` is rejected before

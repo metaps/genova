@@ -12,10 +12,12 @@ class DeployJob
 
   field :id, type: String
   field :type, type: String
+  field :skip_deploy, type: Boolean, default: false
   field :status, type: String
   field :mode, type: String
   field :slack_user_id, type: String
   field :slack_user_name, type: String
+  field :linux_user_name, type: String
   field :slack_timestamp, type: Float
   field :repository, type: String
   field :account, type: String
@@ -59,6 +61,11 @@ class DeployJob
     "build-#{id}"
   end
 
+  def executor_name
+    name = mode == self.class.mode.find_value(:slack) ? slack_user_name : linux_user_name
+    name.presence || 'unknown'
+  end
+
   def self.latest_deployments
     pipeline = [
       { '$sort' => { 'created_at': -1 } },
@@ -67,6 +74,7 @@ class DeployJob
         { 'type': DeployJob.type.find_value(:scheduled_task) }
       ] } },
       { '$match' => { 'status': 'success' } },
+      { '$match' => { 'skip_deploy': { '$ne': true } } },
       { '$group' => {
         '_id' => {
           'cluster': '$cluster',
@@ -177,6 +185,7 @@ class DeployJob
   end
 
   def finished
+    return if skip_deploy?
     return unless Settings.github.deployment_tag && branch.present?
 
     logger.info("Push tags to Git. [#{label}]")

@@ -1,6 +1,8 @@
 module Genova
   module Ecs
     class Client
+      CPU_ARCHITECTURES = { 'linux/amd64' => 'X86_64', 'linux/arm64' => 'ARM64' }.freeze
+
       def initialize(deploy_job, options, logger)
         @deploy_job = deploy_job
         @code_manager = CodeManager::Git.new(
@@ -28,6 +30,7 @@ module Genova
         run_task_config = @code_manager.deploy_config.find_run_task(@deploy_job.cluster, @deploy_job.run_task).deep_dup
         resolve_container_overrides!(run_task_config)
         merge_container_overrides_into_task_overrides!(run_task_config)
+        apply_platform!(run_task_config)
 
         if @deploy_job.override_container.present?
           run_task_config[:container_overrides] = [
@@ -39,9 +42,10 @@ module Genova
         end
 
         task_definition_path = @code_manager.task_definition_config_path("config/#{run_task_config[:path]}")
-        task_definition = create_task(task_definition_path, run_task_config[:task_overrides], @deploy_job.label)
+        task_definition = create_task(task_definition_path, run_task_config, @deploy_job.label)
 
-        push_image(run_task_config[:containers], task_definition, @deploy_job.label)
+        push_image(run_task_config[:containers], task_definition, @deploy_job.label, **run_task_config.slice(:platform))
+        return complete_build(task_definition) if @deploy_job.skip_deploy?
 
         options = {
           desired_count: run_task_config[:desired_count],
@@ -66,11 +70,14 @@ module Genova
         service_config = @code_manager.deploy_config.find_service(@deploy_job.cluster, @deploy_job.service).deep_dup
         resolve_container_overrides!(service_config)
         merge_container_overrides_into_task_overrides!(service_config)
+        apply_platform!(service_config)
 
         task_definition_path = @code_manager.task_definition_config_path("config/#{service_config[:path]}")
-        task_definition = create_task(task_definition_path, service_config[:task_overrides], @deploy_job.label)
+        task_definition = create_task(task_definition_path, service_config, @deploy_job.label)
 
-        push_image(service_config[:containers], task_definition, @deploy_job.label)
+        push_image(service_config[:containers], task_definition, @deploy_job.label, **service_config.slice(:platform))
+        return complete_build(task_definition) if @deploy_job.skip_deploy?
+
         service_client = Deployer::Service::Client.new(@deploy_job, @logger, async_wait: @options[:async_wait])
 
         raise Exceptions::ValidationError, "Service is not registered. [#{@deploy_job.service}]" unless service_client.exist?
@@ -99,12 +106,15 @@ module Genova
         ).deep_dup
         resolve_container_overrides!(target_config)
         merge_container_overrides_into_task_overrides!(target_config)
+        apply_platform!(target_config)
 
         task_definition_path = @code_manager.task_definition_config_path("config/#{target_config[:path]}")
-        task_definition = create_task(task_definition_path, target_config[:task_overrides], @deploy_job.label)
+        task_definition = create_task(task_definition_path, target_config, @deploy_job.label)
         @deploy_job.task_definition_arn = task_definition.task_definition_arn
 
-        push_image(target_config[:containers], task_definition, @deploy_job.label)
+        push_image(target_config[:containers], task_definition, @deploy_job.label, **target_config.slice(:platform))
+        return complete_build(task_definition) if @deploy_job.skip_deploy?
+
         rule_config = deploy_config.find_scheduled_task_rule(@deploy_job.cluster, @deploy_job.scheduled_task_rule)
         deploy_pre_hook
 
@@ -121,6 +131,14 @@ module Genova
       end
 
       private
+
+      def complete_build(task_definition)
+        @deploy_job.reload
+        raise Interrupt if @deploy_job.status == DeployJob.status.find_value(:reserved_cancel)
+
+        @deploy_job.update_status_complate(task_definition_arn: task_definition.task_definition_arn)
+        @logger.info('Build and ECR push are complete. The task definition was registered; no deployment was performed.')
+      end
 
       def ready(type)
         @docker_registry.login
@@ -143,7 +161,17 @@ module Genova
         @deploy_job.update_status_provisioning(commit_id)
       end
 
-      def push_image(containers_config, task_definition, tag)
+      def apply_platform!(config)
+        return unless config.key?(:platform)
+
+        config[:task_overrides] ||= {}
+        config[:task_overrides][:runtime_platform] = {
+          cpu_architecture: CPU_ARCHITECTURES.fetch(config[:platform]),
+          operating_system_family: 'LINUX'
+        }
+      end
+
+      def push_image(containers_config, task_definition, tag, **build_options)
         count = 0
         @deploy_job.docker_build_time = 0
 
@@ -153,8 +181,8 @@ module Genova
 
           repository_name = container_definition[:image].match(%r{/([^:]+)})[1]
 
-          @deploy_job.docker_build_time += @docker_client.build_image(container_config, repository_name)
-          @ecr_client.push_image(tag, repository_name)
+          @deploy_job.docker_build_time += @docker_client.build_image(container_config, repository_name, **build_options)
+          @ecr_client.push_image(tag, repository_name, push_latest: !@deploy_job.skip_deploy?)
 
           count += 1
         end
@@ -166,10 +194,19 @@ module Genova
 
       def deploy_scheduled_tasks(tag, params); end
 
-      def create_task(task_definition_path, task_overrides, tag)
+      def create_task(task_definition_path, config, tag)
         task_client = Ecs::Task::Client.new(@logger)
+        params = { tag: }
+        params[:build_container_names] = config[:containers].map { |container| container[:name] } if @deploy_job.skip_deploy?
 
-        @task_definitions[task_definition_path] = task_client.register(task_definition_path, task_overrides, tag:) unless @task_definitions.include?(task_definition_path)
+        unless @task_definitions.include?(task_definition_path)
+          @task_definitions[task_definition_path] = task_client.register(task_definition_path, config[:task_overrides], **params)
+        end
+
+        if @deploy_job.skip_deploy?
+          @deploy_job.update!(task_definition_arn: @task_definitions[task_definition_path].task_definition_arn)
+        end
+
         @task_definitions[task_definition_path]
       end
 

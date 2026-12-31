@@ -18,7 +18,7 @@ module Genova
         ::Docker.authenticate!(username:, password:, serveraddress: "https://#{@base_path}")
       end
 
-      def push_image(image_tag, repository_name)
+      def push_image(image_tag, repository_name, push_latest: true)
         next_token = nil
         has_repository = false
 
@@ -41,18 +41,16 @@ module Genova
 
         end
 
-        repo_tag_latest = "#{@base_path}/#{repository_name}:#{IMAGE_TAG_LATEST}"
-        repo_tag_version = "#{@base_path}/#{repository_name}:#{image_tag}"
-
+        repository = "#{@base_path}/#{repository_name}"
+        tags = push_latest ? [IMAGE_TAG_LATEST, image_tag] : [image_tag]
         image = ::Docker::Image.get(repository_name)
-        image.tag(repo: "#{@base_path}/#{repository_name}", tag: IMAGE_TAG_LATEST)
-        image.tag(repo: "#{@base_path}/#{repository_name}", tag: image_tag)
+        tags.each { |tag| image.tag(repo: repository, tag:) }
 
-        image.push(nil, repo_tag: repo_tag_latest)
-        @logger.info("Push the built image to the ECR. [#{repo_tag_latest}]")
-
-        image.push(nil, repo_tag: repo_tag_version)
-        @logger.info("Push the built image to the ECR. [#{repo_tag_version}]")
+        tags.each do |tag|
+          repo_tag = "#{repository}:#{tag}"
+          image.push(nil, repo_tag:)
+          @logger.info("Push the built image to the ECR. [#{repo_tag}]")
+        end
       end
 
       private
