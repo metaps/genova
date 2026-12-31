@@ -206,9 +206,14 @@ module Genova
 
       def normalize_build(build)
         build = { context: build } unless build.is_a?(Hash)
-        build = { context: '.', dockerfile: 'Dockerfile' }.merge(build.compact)
 
-        build.merge(context: Pathname(build[:context]).cleanpath.to_s)
+        {
+          context: Pathname(build[:context] || '.').cleanpath.to_s,
+          dockerfile: Pathname(build[:dockerfile] || 'Dockerfile').cleanpath.to_s,
+          target: build[:target].to_s,
+          args: build[:args].to_h.transform_values(&:to_s),
+          secret_args: build[:secret_args].to_h.transform_values(&:to_s)
+        }
       end
 
       def use_latest?(task_definition, image)

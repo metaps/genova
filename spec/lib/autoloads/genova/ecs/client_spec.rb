@@ -270,14 +270,29 @@ module Genova
               expect(ecr_client).to have_received(:push_image).with(deploy_job.label, 'app', push_latest: true, require_latest: true).once
             end
 
-            it 'regards a string and a hash of the same build as equal' do
+            [
+              ['.', { context: './', dockerfile: './Dockerfile', target: nil, args: {} }],
+              [{ args: { A: 1, B: 'b' } }, { context: '.', args: { B: 'b', A: '1' }, secret_args: nil }]
+            ].each do |first, second|
+              it "regards #{first} and #{second} as the same build" do
+                allow(deploy_config).to receive(:find_service).and_return(
+                  containers: [{ name: 'web', build: first }, { name: 'worker', build: second }]
+                )
+
+                client.deploy_service
+
+                expect(ecr_client).to have_received(:push_image).once
+              end
+            end
+
+            it 'regards builds with different arguments as different' do
               allow(deploy_config).to receive(:find_service).and_return(
-                containers: [{ name: 'web', build: '.' }, { name: 'worker', build: { context: './', dockerfile: 'Dockerfile' } }]
+                containers: [{ name: 'web', build: { args: { A: 1 } } }, { name: 'worker', build: { args: { A: 2 } } }]
               )
 
               client.deploy_service
 
-              expect(ecr_client).to have_received(:push_image).once
+              expect(ecr_client).to have_received(:push_image).twice
             end
 
             it 'requires latest only if the same repository URI uses it' do
