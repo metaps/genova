@@ -37,7 +37,7 @@ module Genova
               allow(update_service_response).to receive(:service).and_return(service)
               allow(ecs_client).to receive(:update_service).and_return(update_service_response)
 
-              allow(service_provisioning_worker).to receive(:perform)
+              allow(service_provisioning_worker).to receive(:monitor)
               allow(::Ecs::ServiceProvisioningWorker).to receive(:new).and_return(service_provisioning_worker)
 
               expect { service_client.update('task_definition_arn') }.to_not raise_error

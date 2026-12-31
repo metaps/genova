@@ -25,23 +25,6 @@ module V2
       rescue Genova::Exceptions::InvalidRequestError => e
         error! e.message, 403
       end
-
-      # /api/v2/github/actions
-      resource :actions do
-        # POST /api/v2/github/actions/push
-        post :push do
-          error! 'Secret key is invalid.', 403 unless verify_actions_secret_key?
-          @data = parse_payload(@payload)
-
-          id = "pushed_at:#{@data[:pushed_at]}"
-          key = Genova::Sidekiq::JobStore.create(id, parse_actions_data(@data))
-          Github::DeployWorker.perform_async(key)
-
-          { result: 'Deploy request was executed.' }
-        rescue Genova::Exceptions::InvalidRequestError => e
-          error! e.message, 403
-        end
-      end
     end
   end
 end

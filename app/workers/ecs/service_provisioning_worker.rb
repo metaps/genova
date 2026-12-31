@@ -8,24 +8,30 @@ module Ecs
     sidekiq_options queue: :ecs_service_provisioning, retry: false
 
     def perform(id)
-      @deploy_job = DeployJob.find(id)
+      deploy_job = DeployJob.find(id)
+      monitor(deploy_job)
+    rescue => e
+      raise e if deploy_job.nil?
+
+      logger = Genova::Logger::MongodbLogger.new(deploy_job)
+      logger.error('Deployment failed.')
+      logger.error(e.message)
+      logger.error(e.backtrace.join("\n"))
+
+      deploy_job.update_status_failure
+      send_error(e, deploy_job.slack_timestamp, deploy_job.slack_user_id) if deploy_job.mode == DeployJob.mode.find_value(:slack)
+    end
+
+    def monitor(deploy_job)
+      @deploy_job = deploy_job
       @ecs_client = Aws::ECS::Client.new
 
       @logger = Genova::Logger::MongodbLogger.new(@deploy_job)
       @logger.info('Start monitoring.')
       @logger.info(LOG_SEPARATOR)
 
-      begin
-        wait_for_task_replacement
-        @deploy_job.finished
-      rescue => e
-        @logger.error('Deployment failed.')
-        @logger.error(e.message)
-        @logger.error(e.backtrace.join("\n"))
-
-        @deploy_job.update_status_failure
-        send_error(e, @deploy_job.slack_timestamp, @deploy_job.slack_user_id) if @deploy_job.mode == DeployJob.mode.find_value(:slack)
-      end
+      wait_for_task_replacement
+      @deploy_job.finished
     end
 
     private

@@ -53,6 +53,37 @@ module Genova
           end
         end
 
+        context 'when the push fails.' do
+          let(:logger) { instance_double(::Logger, info: nil, warn: nil) }
+          let(:ecr_client) { Ecr::Client.new(logger) }
+
+          before do
+            allow(ecr).to receive(:describe_repositories).and_return(repositories: [{ repository_name: 'repository' }])
+          end
+
+          def reject(tag)
+            allow(image).to receive(:push).with(nil, repo_tag: end_with(":#{tag}")) do |&block|
+              block.call(%({"status":"Preparing"}\r\n{"errorDetail":{"message":"den))
+              block.call(%(ied"},"error":"denied"}\r\n))
+            end
+          end
+
+          it 'raises an error for the build tag' do
+            reject('build-123')
+
+            expect { ecr_client.push_image('build-123', 'repository') }.to raise_error(Exceptions::ImagePushError, /build-123\] denied/)
+          end
+
+          it 'only warns for the latest tag' do
+            reject('latest')
+
+            ecr_client.push_image('build-123', 'repository')
+
+            expect(logger).to have_received(:warn).with(/latest\] denied/)
+            expect(image).to have_received(:push).with(nil, repo_tag: end_with(':build-123'))
+          end
+        end
+
         context 'when repository not exist.' do
           context 'when the create_repository parameter is true' do
             it 'should image push' do
