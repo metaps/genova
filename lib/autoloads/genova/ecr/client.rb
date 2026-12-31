@@ -15,6 +15,7 @@ module Genova
         authorization_token = @ecr.get_authorization_token[:authorization_data][0][:authorization_token]
         username, password = Base64.strict_decode64(authorization_token).split(':')
         ::Docker.authenticate!(username:, password:, serveraddress: "https://#{@base_path}")
+        login(username, password)
       end
 
       def push_image(image_tag, repository_name, push_latest: true, require_latest: false)
@@ -57,6 +58,12 @@ module Genova
       end
 
       private
+
+      # `docker build` does not use the credentials of the Docker API, which are needed for private base images.
+      def login(username, password)
+        exit_code = Genova::Command::Executor.call(['docker', 'login', @base_path, '-u', username, '--password-stdin'], @logger, stdin_data: password)
+        @logger.warn('Private base images in the ECR cannot be pulled because `docker login` failed.') unless exit_code.zero?
+      end
 
       # Docker responds with 200 even if the push fails, and reports the error in the response body.
       def push(image, repo_tag)

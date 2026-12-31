@@ -99,7 +99,7 @@ jobs:
                       - web
 ```
 
-* The IAM role requires the permissions listed in [IAM policies required for deployment](https://github.com/metaps/genova/wiki/IAM-policies-required-for-deployment) and `ecr:BatchGetImage`, which recent versions of Docker need to push images.
+* The IAM role requires the permissions listed in [IAM policies required for deployment](https://github.com/metaps/genova/wiki/IAM-policies-required-for-deployment) and `ecr:BatchGetImage`, which recent versions of Docker need to push images. Pulling private base images from ECR also requires `ecr:GetDownloadUrlForLayer`.
 * The latest commit of the branch is deployed, which may be newer than the commit that triggered the workflow or was tested by the preceding jobs.
 * Specify a release tag or a commit SHA of genova instead of a branch, because the action can use the AWS role and the token. The trust policy of the role should also restrict `sub` to the branch or the environment that is allowed to deploy.
 * `queue: max` keeps all waiting deployments. Without it, a new request cancels the one that is waiting. GitHub Enterprise Server 3.20 and 3.21 do not support it.

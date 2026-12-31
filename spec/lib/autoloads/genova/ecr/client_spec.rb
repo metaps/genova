@@ -11,13 +11,19 @@ module Genova
       end
 
       describe 'authenticate' do
-        it 'should return true' do
+        it 'logs in to the Docker API and the Docker CLI' do
           authorization_token = Base64.strict_encode64('username:password')
           allow(ecr).to receive(:get_authorization_token).and_return(authorization_data: [{ authorization_token: }])
 
           allow(::Docker).to receive(:authenticate!).and_return(true)
+          allow(Command::Executor).to receive(:call).and_return(0)
 
-          expect(ecr_client.authenticate).to eq(true)
+          ecr_client.authenticate
+
+          expect(::Docker).to have_received(:authenticate!).with(hash_including(username: 'username', password: 'password'))
+          expect(Command::Executor).to have_received(:call).with(
+            ['docker', 'login', a_string_matching(/\.dkr\.ecr\./), '-u', 'username', '--password-stdin'], anything, stdin_data: 'password'
+          )
         end
       end
 
