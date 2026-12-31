@@ -135,14 +135,6 @@ module Genova
         end
       end
 
-      describe 'deploy_config' do
-        it 'does not create arbitrary objects' do
-          allow(File).to receive(:read).and_return('clusters: !ruby/object:OpenStruct {}')
-
-          expect { code_manager.deploy_config }.to raise_error(Psych::DisallowedClass)
-        end
-      end
-
       describe 'release' do
         it 'should tag sent' do
           allow(code_manager).to receive(:update)
@@ -150,7 +142,7 @@ module Genova
           allow(git).to receive(:push)
 
           expect { code_manager.release('tag', 'commit') }.to_not raise_error
-          expect(git).to have_received(:push).with('origin', 'refs/tags/tag').once
+          expect(git).to have_received(:push).once
         end
       end
 

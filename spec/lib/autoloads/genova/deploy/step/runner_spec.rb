@@ -25,7 +25,7 @@ module Genova
 
             allow(chat).to receive(:ts)
             allow(bot).to receive(:show_stop_button).and_return(chat)
-            allow(bot).to receive(:delete_stop_button)
+            allow(bot).to receive(:delete_message)
             allow(Slack::Interactive::Bot).to receive(:new).and_return(bot)
 
             allow(runner).to receive(:run)
@@ -49,44 +49,9 @@ module Genova
               expect(Slack::Interactive::Bot).to receive(:new).with(parent_message_ts: '123.001').and_return(bot)
               expect(bot).to receive(:show_stop_button).ordered.and_return(chat)
               expect(runner).to receive(:run).ordered
-              expect(bot).to receive(:delete_stop_button).with('123.002', instance_of(DeployJob)).ordered
+              expect(bot).to receive(:delete_message).with('123.002').ordered
 
               Runner.call(steps, callback, mode: :slack, slack_timestamp: '123.001')
-            end
-
-            it 'removes the stop button and does not start the next step when the deployment fails' do
-              callback = instance_double(SlackHook, start_step: nil, start_deploy: nil)
-              allow(chat).to receive(:ts).and_return('123.002')
-              allow(runner).to receive(:run).and_raise(Exceptions::DeployTimeoutError)
-
-              expect { Runner.call(steps * 2, callback, mode: :slack, slack_timestamp: '123.001') }.to raise_error(Exceptions::DeployTimeoutError)
-              expect(bot).to have_received(:delete_stop_button).with('123.002', instance_of(DeployJob)).once
-              expect(callback).to have_received(:start_step).once
-            end
-
-            it 'reports whether an update is still in progress after the last step' do
-              callback = instance_double(SlackHook, start_step: nil, start_deploy: nil, complete_deploy: nil, complete_steps: nil)
-              Runner.call(steps, callback, mode: :auto)
-              expect(callback).to have_received(:complete_steps).with(hash_including(pending: false))
-
-              allow(DeployJob).to receive(:generate_id).and_return('pending')
-              allow(Genova::Deploy::Runner).to receive(:new) do |job, _|
-                double(run: job.update_status_deploying)
-              end
-              Runner.call(steps, callback, mode: :auto)
-              expect(callback).to have_received(:complete_steps).with(hash_including(pending: true))
-            end
-
-            it 'does not report an update that finished during a later step as in progress' do
-              callback = instance_double(SlackHook, start_step: nil, start_deploy: nil, complete_deploy: nil, complete_steps: nil)
-              allow(DeployJob).to receive(:generate_id).and_return('first', 'second')
-              allow(Genova::Deploy::Runner).to receive(:new) do |job, _|
-                job.id == 'first' ? job.update_status_deploying : DeployJob.find('first').update(status: :success)
-                runner
-              end
-
-              Runner.call(steps * 2, callback, mode: :auto)
-              expect(callback).to have_received(:complete_steps).with(hash_including(pending: false))
             end
 
             it 'stores note in deploy job' do
@@ -250,12 +215,6 @@ module Genova
               Runner.call(steps, StdoutHook.new, mode: DeployJob.mode.find_value(:manual).to_sym)
 
               expect(DeployJob.asc(:id).pluck(:branch)).to eq(%w[2026 branch])
-            end
-
-            it 'deploys the tag instead of the configured branches' do
-              Runner.call(steps, StdoutHook.new, mode: DeployJob.mode.find_value(:manual).to_sym, tag: 'v1')
-
-              expect(DeployJob.asc(:id).pluck(:branch, :tag)).to eq([[nil, 'v1'], [nil, 'v1']])
             end
 
             it 'gives priority to branch option' do

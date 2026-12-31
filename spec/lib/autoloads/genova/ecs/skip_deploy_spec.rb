@@ -72,8 +72,8 @@ RSpec.describe 'Deployment skipped after building and pushing images' do
             { name: 'proxy', image: 'nginx:1.28' }
           ]
         )).ordered.and_call_original
-        expect(docker_client).to receive(:build_image).with(config[:containers][0], 'app/api', job.label).ordered.and_return(1.5)
-        expect(ecr_client).to receive(:push_image).with(job.label, 'app/api', push_latest: false, require_latest: false).ordered
+        expect(docker_client).to receive(:build_image).with(config[:containers][0], 'app/api').ordered.and_return(1.5)
+        expect(ecr_client).to receive(:push_image).with(job.label, 'app/api', push_latest: false).ordered
         expect(job).not_to receive(:update_status_deploying)
 
         runner.run

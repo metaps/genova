@@ -5,7 +5,6 @@ module Genova
         class << self
           def call(steps, callback, options)
             settings = find_all_repository_settings(steps, options)
-            deploying_ids = []
 
             steps.each.with_index(1) do |step, i|
               callback.start_step(index: i)
@@ -31,7 +30,6 @@ module Genova
                   repository: repository_settings.present? ? repository_settings[:name] : repository_name,
                   alias: repository_settings.present? ? repository_settings[:alias] : nil,
                   branch: find_branch(step, i, options),
-                  tag: options[:branch].present? ? nil : options[:tag],
                   cluster: step[:cluster],
                   service:,
                   scheduled_task_rule:,
@@ -47,20 +45,14 @@ module Genova
                   canceller = bot.show_stop_button(deploy_job.id).ts
                 end
 
-                begin
-                  Deploy::Runner.new(deploy_job, force: options[:force], async_wait: step[:async_wait], no_cache: options[:no_cache]).run
-                ensure
-                  bot.delete_stop_button(canceller, deploy_job) if bot
-                end
+                Deploy::Runner.new(deploy_job, force: options[:force], async_wait: step[:async_wait], no_cache: options[:no_cache]).run
 
+                bot.delete_message(canceller) if bot
                 callback.complete_deploy(deploy_job:)
-                deploying_ids << deploy_job.id if deploy_job.status == DeployJob.status.find_value(:deploying)
               end
             end
 
-            # Asynchronous updates may have finished while the later steps were running.
-            pending = deploying_ids.any? && DeployJob.where(:id.in => deploying_ids, status: DeployJob.status.find_value(:deploying)).exists?
-            callback.complete_steps(user: options[:slack_user_id], skip_deploy: options[:skip_deploy], pending:)
+            callback.complete_steps(user: options[:slack_user_id], skip_deploy: options[:skip_deploy])
           end
 
           # Resolved up front so that a step defined with an unusable `alias` is rejected before
@@ -77,11 +69,10 @@ module Genova
             Genova::Config::SettingsHelper.find_step_repository(step)
           end
 
-          # Priority is `options[:branch]` and `options[:tag]` (whole workflow), `options[:branches]`
-          # (per step), then the branch defined in `settings.yml`.
+          # Priority is `options[:branch]` (whole workflow), `options[:branches]` (per step),
+          # then the branch defined in `settings.yml`.
           def find_branch(step, index, options)
             return options[:branch] if options[:branch].present?
-            return if options[:tag].present?
 
             override = (options[:branches] || []).find { |k| k[:step] == index }
             override.present? && override[:branch].present? ? override[:branch] : step[:branch]&.to_s

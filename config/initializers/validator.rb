@@ -1,4 +1,4 @@
-if ENV.fetch('SSH_PRIVATE_KEY', nil).nil? && ENV['GENOVA_GITHUB_TOKEN'].blank?
+if ENV.fetch('SSH_PRIVATE_KEY', nil).nil?
   ENV['SSH_PRIVATE_KEY'] = '.ssh/id_rsa'
 
   logger = Logger.new($stdout)

@@ -20,13 +20,6 @@ module Genova
             channel: Settings.slack.channel_id,
             ts:
           )
-        rescue ::Faraday::Error => e
-          @logger.warn("Failed to delete the Slack message. #{e.message}")
-        end
-
-        # The button of a cancelled deployment has been replaced with the result of the request.
-        def delete_stop_button(ts, deploy_job)
-          delete_message(ts) unless deploy_job.status == DeployJob.status.find_value(:cancel)
         end
 
         def ask_history(params)
@@ -202,11 +195,7 @@ module Genova
 
           blocks = []
           blocks << BlockKit::Helper.section("<@#{params[:deploy_job].slack_user_id}>") if params[:deploy_job].mode == DeployJob.mode.find_value(:slack)
-          blocks << if params[:deploy_job].status == DeployJob.status.find_value(:deploying)
-                      BlockKit::Helper.section('Service update has started. An error will be reported here if it fails.')
-                    else
-                      BlockKit::Helper.section('Deployment is complete.')
-                    end
+          blocks << BlockKit::Helper.section('Deployment is complete.')
           blocks << BlockKit::Helper.section_fieldset(fields)
 
           send(blocks)
@@ -302,7 +291,7 @@ module Genova
 
           send([
                  BlockKit::Helper.section(mention),
-                 BlockKit::Helper.section(params[:pending] ? 'All steps have been executed. Some service updates are still in progress.' : 'All deployments are complete.')
+                 BlockKit::Helper.section('All deployments are complete.')
                ])
         end
 

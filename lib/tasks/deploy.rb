@@ -2,10 +2,6 @@ module GenovaCli
   class Deploy < Thor
     namespace :deploy
 
-    def self.exit_on_failure?
-      true
-    end
-
     class_option :'no-cache', desc: 'Build the image without caching.'
     class_option :branch, aliases: :b, desc: 'Branch to deploy.'
     class_option :force, default: false, type: :boolean, aliases: :f, desc: 'If true is specified, it forces a deployment.'
@@ -42,7 +38,8 @@ module GenovaCli
           raise ::Genova::Exceptions::InvalidArgumentError, '--skip-deploy cannot be combined with --override-container or --override-command.'
         end
         validate_note!(options[:note])
-        return unless confirm(options)
+        prompt = options[:skip_deploy] ? '> Do you want to build and push images without deploying? (y/n): ' : '> Do you want to deploy? (y/n): '
+        return if options[:interactive] && !HighLine.new.agree(prompt, '')
 
         prepare(options)
         repository_settings = ::Genova::Config::SettingsHelper.find_repository(options[:repository])
@@ -77,13 +74,6 @@ module GenovaCli
         }
 
         ::Genova::Deploy::Runner.new(deploy_job, params).run
-      end
-
-      def confirm(options)
-        return true unless options[:interactive]
-
-        prompt = options[:skip_deploy] ? '> Do you want to build and push images without deploying? (y/n): ' : '> Do you want to deploy? (y/n): '
-        HighLine.new.agree(prompt, '')
       end
 
       def validate_note!(note)
@@ -143,15 +133,12 @@ module GenovaCli
     def workflow
       executor = linux_user_name
       validate_note!(options[:note])
-      return unless confirm(options)
 
       ::Genova::Deploy::Workflow::Runner.call(
         options[:name],
         ::Genova::Deploy::Step::StdoutHook.new,
         mode: DeployJob.mode.find_value(:manual),
         linux_user_name: executor,
-        branch: options[:branch],
-        tag: options[:tag],
         force: options[:force],
         skip_deploy: options[:skip_deploy],
         no_cache: options.key?(:'no-cache'),

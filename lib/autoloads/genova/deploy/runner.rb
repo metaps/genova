@@ -33,7 +33,7 @@ module Genova
       rescue Interrupt => e
         @logger.info('Detect forced termination.')
 
-        transaction.release
+        transaction.cancel
         @deploy_job.update_status_cancel
 
         error_handler(e)
@@ -42,7 +42,7 @@ module Genova
         @logger.error(e.message)
         @logger.error(e.backtrace.join("\n"))
 
-        transaction.release
+        transaction.cancel
         @deploy_job.update_status_failure
 
         error_handler(e)

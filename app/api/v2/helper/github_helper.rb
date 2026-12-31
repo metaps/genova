@@ -33,6 +33,23 @@ module V2
         }
       end
 
+      def verify_actions_secret_key?
+        return false if Settings.github.secret_key.blank?
+        return false unless request.env['HTTP_X_GITHUB_SECRET_KEY']
+
+        Rack::Utils.secure_compare(Settings.github.secret_key, request.env['HTTP_X_GITHUB_SECRET_KEY'])
+      end
+
+      def parse_actions_data(data)
+        {
+          account: data[:account],
+          repository: data[:repository],
+          branch: parse_branch(data[:ref]),
+          commit_url: data[:commit_url],
+          author: data[:author]
+        }
+      end
+
       private
 
       def parse_branch(ref)

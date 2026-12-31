@@ -174,29 +174,17 @@ module Genova
       def push_image(containers_config, task_definition, tag, **build_options)
         count = 0
         @deploy_job.docker_build_time = 0
-        pushed_builds = {}
 
         containers_config.each do |container_config|
           container_definition = task_definition[:container_definitions].find { |container| container[:name] == container_config[:name] }
           raise Exceptions::ValidationError, "#{container_config[:name]} does not exist in task definition." if container_definition.nil?
 
           repository_name = container_definition[:image].match(%r{/([^:]+)})[1]
-          build = normalize_build(container_config[:build])
+
+          @deploy_job.docker_build_time += @docker_client.build_image(container_config, repository_name, **build_options)
+          @ecr_client.push_image(tag, repository_name, push_latest: !@deploy_job.skip_deploy?)
 
           count += 1
-
-          # Containers in the same repository share one tag, and an immutable tag can only be pushed once.
-          next if pushed_builds.key?(repository_name) && pushed_builds[repository_name] == build
-
-          @deploy_job.docker_build_time += @docker_client.build_image(container_config, repository_name, tag, **build_options)
-          @ecr_client.push_image(
-            tag,
-            repository_name,
-            push_latest: !@deploy_job.skip_deploy?,
-            require_latest: use_latest?(task_definition, container_definition[:image])
-          )
-
-          pushed_builds[repository_name] = build
         end
 
         raise Exceptions::ValidationError, 'Push image is not found.' if count.zero?
@@ -204,30 +192,12 @@ module Genova
         @deploy_job.save
       end
 
-      def normalize_build(build)
-        build = { context: build } unless build.is_a?(Hash)
-
-        {
-          context: Pathname(build[:context] || '.').cleanpath.to_s,
-          dockerfile: Pathname(build[:dockerfile] || 'Dockerfile').cleanpath.to_s,
-          target: build[:target].to_s,
-          args: build[:args].to_h.transform_values(&:to_s),
-          secret_args: build[:secret_args].to_h.transform_values(&:to_s)
-        }
-      end
-
-      def use_latest?(task_definition, image)
-        repository_uri = image.sub(%r{[:@][^/]*\z}, '')
-        task_definition[:container_definitions].any? { |container| [repository_uri, "#{repository_uri}:latest"].include?(container[:image]) }
-      end
-
       def deploy_scheduled_tasks(tag, params); end
 
       def create_task(task_definition_path, config, tag)
         task_client = Ecs::Task::Client.new(@logger)
         params = { tag: }
-        # Without a lock, `latest` may be replaced by another job before ECS pulls the image.
-        params[:build_container_names] = config[:containers].map { |container| container[:name] } if @deploy_job.skip_deploy? || Standalone.enabled?
+        params[:build_container_names] = config[:containers].map { |container| container[:name] } if @deploy_job.skip_deploy?
 
         unless @task_definitions.include?(task_definition_path)
           @task_definitions[task_definition_path] = task_client.register(task_definition_path, config[:task_overrides], **params)

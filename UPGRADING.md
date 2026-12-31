@@ -1,49 +1,5 @@
 # Upgrading
 
-## Upgrading from 5.7
-
-### Service parameters in `config/deploy.yml`
-
-`desired_count`, `force_new_deployment` and `health_check_grace_period_seconds` of a service are now sent to ECS. Previously, they were ignored. **If `desired_count` is defined for a service that uses auto scaling, or whose number of tasks was changed outside genova, remove it before upgrading.** Otherwise, every deployment resets the number of tasks to that value.
-
-### GitHub Actions integration
-
-`POST /api/v2/github/actions/push` has been removed. If a GitHub Actions workflow calls this endpoint, directly or through `metaps/action-genova`, use one of the following instead.
-
-* The [`metaps/genova` action](README.md#deploy-from-github-actions), which deploys on the runner.
-* The GitHub webhook (`POST /api/v2/github/push`), which deploys on the genova server according to `auto_deploy`. It is triggered by every matching push and does not wait for CI. Use the action if the deployment must follow other jobs.
-
-Like the removed endpoint, both deploy the latest commit of the branch, not the commit that the preceding jobs tested.
-
-The removed endpoint received `github.secret_key` in a request header, and the webhook uses the same value to verify requests. Rotate it, update the webhook in GitHub, and delete the secret that was stored for the workflow.
-
-### Loading of `config/deploy.yml` and task definitions
-
-* The files can no longer create arbitrary Ruby objects with tags such as `!ruby/object`.
-* `context` and `dockerfile` must be inside the repository.
-* The values of `build` are passed to Docker as they are. Previously, they were interpreted by a shell, so remove any escaping that was added for the shell.
-
-### Failure of a service deployment
-
-When a service update that is monitored synchronously fails or times out, the deployment now ends with an error. The CLI exits with status 1, and the remaining steps of a workflow or `auto_deploy` are not executed. Previously, the failure was only recorded and the next step was started.
-
-If only the push of the deployment tag (`github.deployment_tag`) fails, the error is logged and the deployment is treated as successful, because ECS has already been updated.
-
-### IAM permissions for ECR
-
-genova now runs `docker login` for ECR, so a Dockerfile can use private ECR images in `FROM`. Pulling them requires `ecr:BatchGetImage` and `ecr:GetDownloadUrlForLayer`.
-
-### Failure of an image push
-
-When pushing the image used by the task definition to ECR fails, the deployment now ends with an error before ECS is updated. Previously, the failure was ignored. A failure to push the `latest` tag is only logged as a warning, unless the task definition uses `latest`.
-
-### Options of the `workflow` command
-
-`thor genova:deploy workflow` now applies the following options. Previously, they were accepted and ignored. Check the scripts that specify them.
-
-* `--branch` and `--tag` replace the branch of every step. If both are specified, `--branch` is used.
-* `--interactive` asks for confirmation before deploying.
-
 ## Upgrading from 5.5 to 5.6
 
 ### MongoDB 9.0

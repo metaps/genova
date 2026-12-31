@@ -48,30 +48,6 @@ RSpec.describe GenovaCli::Deploy do
     described_class.start(['workflow', '--name', 'workflow', '--skip-deploy', '--no-cache'])
   end
 
-  it 'passes the branch option to the workflow runner' do
-    expect(Genova::Deploy::Workflow::Runner).to receive(:call).with(
-      'workflow', instance_of(Genova::Deploy::Step::StdoutHook),
-      hash_including(branch: 'feature/foo')
-    )
-
-    described_class.start(['workflow', '--name', 'workflow', '--branch', 'feature/foo'])
-  end
-
-  it 'passes the tag option to the workflow runner' do
-    expect(Genova::Deploy::Workflow::Runner).to receive(:call).with(
-      'workflow', instance_of(Genova::Deploy::Step::StdoutHook), hash_including(tag: 'v1')
-    )
-
-    described_class.start(['workflow', '--name', 'workflow', '--tag', 'v1'])
-  end
-
-  it 'does not run the workflow if it is not confirmed' do
-    allow(HighLine).to receive(:new).and_return(instance_double(HighLine, agree: false))
-    expect(Genova::Deploy::Workflow::Runner).not_to receive(:call)
-
-    described_class.start(['workflow', '--name', 'workflow', '--interactive'])
-  end
-
   %w[--override-container --override-command].each do |option|
     it "rejects #{option} with --skip-deploy before creating a job" do
       expect(DeployJob).not_to receive(:new)
@@ -80,11 +56,5 @@ RSpec.describe GenovaCli::Deploy do
         described_class.start(['run-task', '-r', 'repository', '--run-task', 'task', '--skip-deploy', option, 'value'])
       end.to raise_error(Genova::Exceptions::InvalidArgumentError, /cannot be combined/)
     end
-  end
-
-  it 'exits with a failure status when the arguments are invalid' do
-    expect { described_class.start(['service', '--bogus']) }
-      .to raise_error(SystemExit) { |e| expect(e.status).to eq(1) }
-      .and output(/No value provided for required options/).to_stderr
   end
 end
