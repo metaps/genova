@@ -74,6 +74,14 @@ module Ecs
           expect(deploy_job.reload.status).to eq('failure')
         end
 
+        it 'reports the failure of an auto deployment to Slack' do
+          deploy_job.update!(mode: :auto, slack_timestamp: '1735630000.123400')
+          worker = described_class.new
+          expect(worker).to receive(:send_error).with(instance_of(Genova::Exceptions::TaskStoppedError), '1735630000.123400', nil)
+
+          worker.perform(deploy_job.id)
+        end
+
         it 'raises the error when it is called synchronously' do
           expect { described_class.new.monitor(deploy_job) }.to raise_error(Genova::Exceptions::TaskStoppedError)
         end

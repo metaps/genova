@@ -15,7 +15,14 @@ module Genova
         def complete_deploy(_params); end
 
         def complete_steps(params)
-          @logger.info(params[:skip_deploy] ? 'All builds and ECR pushes are complete. No deployment was performed.' : 'All deployments are complete.')
+          message = if params[:skip_deploy]
+                      'All builds and ECR pushes are complete. No deployment was performed.'
+                    elsif params[:pending]
+                      'All steps have been executed. Some service updates are still in progress.'
+                    else
+                      'All deployments are complete.'
+                    end
+          @logger.info(message)
         end
       end
     end

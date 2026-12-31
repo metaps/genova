@@ -25,7 +25,10 @@ module Ecs
       logger.error(e.backtrace.join("\n"))
 
       deploy_job.update_status_failure
-      send_error(e, deploy_job.slack_timestamp, deploy_job.slack_user_id) if deploy_job.mode == DeployJob.mode.find_value(:slack)
+      return if deploy_job.slack_timestamp.blank?
+
+      # Slack identifies a thread by a string with six decimal places, but the field is a Float.
+      send_error(e, format('%.6f', deploy_job.slack_timestamp), deploy_job.slack_user_id)
     end
 
     def monitor(deploy_job)
