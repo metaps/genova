@@ -22,7 +22,7 @@ module Genova
 
           expect(::Docker).to have_received(:authenticate!).with(hash_including(username: 'username', password: 'password'))
           expect(Command::Executor).to have_received(:call).with(
-            ['docker', 'login', a_string_matching(/\.dkr\.ecr\./), '-u', 'username', '--password-stdin'], anything, stdin_data: 'password'
+            ['docker', 'login', a_string_matching(/\.dkr\.ecr\./), '-u', 'username', '--password-stdin'], anything, filtered_command: a_string_including('-u {FILTERED}'), stdin_data: 'password'
           )
         end
       end

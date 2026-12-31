@@ -61,7 +61,10 @@ module Genova
 
       # `docker build` does not use the credentials of the Docker API, which are needed for private base images.
       def login(username, password)
-        exit_code = Genova::Command::Executor.call(['docker', 'login', @base_path, '-u', username, '--password-stdin'], @logger, stdin_data: password)
+        login_command = ['docker', 'login', @base_path, '-u', username, '--password-stdin']
+        filtered_command = %(docker login #{@base_path} -u {FILTERED} --password-stdin)
+        exit_code = Genova::Command::Executor.call(login_command, @logger, filtered_command:, stdin_data: password)
+
         @logger.warn('Private base images in the ECR cannot be pulled because `docker login` failed.') unless exit_code.zero?
       end
 
